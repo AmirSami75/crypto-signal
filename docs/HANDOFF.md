@@ -39,6 +39,32 @@ Autonomous crypto futures-trading platform:
 
 ## 3. Recent work log (newest first)
 
+- **2026-11-21 (17:35) — the stop was narrower than a tick; scanner now refuses those markets**
+
+  Eleven hours of soak produced 14 closed trades (2 wins / 10 losses / 2 flat, net **−1.47 USDT**,
+  venue balance 4998.41) and one clear cause: on cheap perps the ATR is smaller than the price grid.
+  PUMPBTCUSDT traded at 0.00039 with a 14-period ATR of **0.0000064** against a **0.00001** tick, so a
+  one-ATR stop was 0.64 ticks — quantised, it landed on the entry price and the position stopped out on
+  the candle that opened it. Five such trades cost −1.046 of the day's −1.47. BERAUSDT had the same
+  disease (0.0006857 ATR on a 0.001 tick).
+
+  - **`StopGeometry`** (new, `Application/Trading/Models/StopGeometry.cs`): ticks-wide = ATR × multiple
+    / tick, with missing ATR / tick / multiple treated as untradeable — an unmeasurable bracket is not
+    a safe one. Six unit tests, including the two markets that lost money.
+  - **Scanner claim walks a ranked list.** It reads `ScannerCandidateDepth` (12) proposals, resolves the
+    venue grid for each (cached) and claims the first whose stop clears `ScannerMinimumStopTicks` (8).
+    If none qualify the tick reports `no claimable proposal: N skipped`. Verified live: the top five
+    proposals of the 17:35 pass (STBLUSDT 0.121, BSVUSDT 0.112, PTBUSDT with ATR 0, DODOXUSDT, ATUSDT)
+    were all left unclaimed and the bot took ICNTUSDT instead — stop 0.0029 on a 0.0001 tick, **29 ticks**.
+  - **Order cap raised for the soak**: `MaxOrdersPerDay` 30 → 120 through the API (a running bot refuses
+    edits, so stop → PUT → start). The old cap was the single largest denial (`30 order(s) already
+    submitted today`, 8+ intents), which meant the "soak" was really a 30-order day.
+  - **Still open:** the confidence floor stays at 0.50 while the 5m model prices 0.45–0.53, so roughly a
+    third of qualified proposals are denied by `BarrierWithinFittedRange` — that is the honest gate, not
+    a defect, and it is not lowered to make the bot busier. Model-kind bots do not yet run the same
+    geometry check (they build brackets from the engine's ATR directly); the helper is ready for them.
+  - Tests: backend **54/54**.
+
 - **2026-11-21 — visual pass: the dashboard reads like a trading terminal**
 
   Design-system upgrade (ui-ux-pro-max `--design-system` on "crypto trading dashboard dark data

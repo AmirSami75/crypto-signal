@@ -1,6 +1,7 @@
 using CryptoSignal.Api.Application.Markers;
 using CryptoSignal.Api.Application.Security;
 using CryptoSignal.Api.Application.Trading.Abstractions;
+using CryptoSignal.Api.Application.Trading.Instruments;
 using CryptoSignal.Api.Application.Trading.Models;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Clients;
@@ -393,7 +394,7 @@ public sealed class BotTickExecutor(
         var allowedSymbols = riskLimits.Value.AllowedSymbols
             .Select(s => s.ToUpperInvariant())
             .ToArray();
-        var candidate = await scannerSignals.TableNoTracking
+        var candidates = await scannerSignals.TableNoTracking
             .Where(s => s.TakenByBotId == null
                         && s.Interval == bot.Interval
                         && s.CreatedAt >= cutoff
@@ -407,10 +408,47 @@ public sealed class BotTickExecutor(
             .Where(s => bot.StrategyKey != null ? s.StrategyKey == bot.StrategyKey : s.StrategyKey == "model")
             .OrderByDescending(s => s.Score)
             .ThenByDescending(s => s.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Take(Math.Max(1, settings.ScannerCandidateDepth))
+            .ToListAsync(cancellationToken);
+
+        if (candidates.Count == 0)
+            return null;
+
+        // A bracket the venue's grid cannot hold is not a bracket. Walk the ranked list and take the
+        // first proposal whose stop survives quantisation; a market whose 14-period ATR is narrower than
+        // a tick (cheap perps) would otherwise stop out on the candle that opened it.
+        var stopAtrMultiple = bot.StopLossAtrMultiple ?? 1.0m;
+        ScannerSignal? candidate = null;
+        var belowGrid = 0;
+        foreach (var proposal in candidates)
+        {
+            decimal tickSize;
+            try
+            {
+                tickSize = (await instrumentRules.GetRulesAsync(bot.Venue, proposal.Symbol, cancellationToken)).TickSize;
+            }
+            catch (Exception exception) when (exception is InstrumentRulesUnavailableException)
+            {
+                belowGrid++;
+                continue;
+            }
+
+            if (StopGeometry.IsTradeable(
+                    proposal.AtrAtSignal, stopAtrMultiple, tickSize, settings.ScannerMinimumStopTicks))
+            {
+                candidate = proposal;
+                break;
+            }
+
+            belowGrid++;
+        }
 
         if (candidate is null)
-            return null;
+        {
+            return new TickOutcome(TickResult.Hold, correlationId,
+                Message: $"no claimable proposal: {belowGrid} skipped " +
+                         $"(stop narrower than {settings.ScannerMinimumStopTicks} ticks on the venue grid)");
+        }
 
         // The proposal may be for a market this bot holds no window for (wildcard scanner), so the entry
         // price is read from the proposal's own market before anything is claimed: a claim that cannot

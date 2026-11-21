@@ -77,4 +77,18 @@ public sealed class TradingOptions
     /// candles that no longer describe the market; claiming it would be trading a stale level.
     /// </summary>
     public int ScannerMaxSignalAgeMinutes { get; init; } = 30;
+
+    /// <summary>
+    /// How many ranked proposals one tick considers. The tick walks them in order and takes the first
+    /// whose bracket is representable on the venue's grid; one is not enough because the top proposal is
+    /// frequently a market whose ATR is smaller than a tick.
+    /// </summary>
+    public int ScannerCandidateDepth { get; init; } = 12;
+
+    /// <summary>
+    /// Narrowest stop-loss a ScannerBot may take, in venue ticks. Below this the ATR bracket quantises
+    /// onto the entry price and the position stops out on the next candle — a distance the venue cannot
+    /// represent is not a stop. Eight ticks leaves the quantisation error under ~12% of the stop.
+    /// </summary>
+    public int ScannerMinimumStopTicks { get; init; } = 8;
 }
