@@ -374,8 +374,23 @@ public sealed class BotTickExecutor(
         // that only closes when an operator clicks. The exit test runs on the last *closed* candle.
         if (openPosition is not null)
         {
+            var protective = options.Value.VenueBracketOrders
+                ? brokers.Resolve(bot.OperatingMode, bot.Venue) as IProtectiveOrderBroker
+                : null;
+
+            if (protective is not null)
+            {
+                var venueCreds = await ResolveCredentialsAsync(bot, cancellationToken);
+                if (await SettleVenueClosedPositionAsync(
+                        bot, openPosition, protective, venueCreds, correlationId, cancellationToken))
+                {
+                    return new TickOutcome(TickResult.Hold, correlationId,
+                        Message: "the venue closed this position on its bracket; the book is settled");
+                }
+            }
+
             var exit = await EvaluateScannerExitAsync(
-                bot, openPosition, candleOpenTime, correlationId, cancellationToken);
+                bot, openPosition, candleOpenTime, correlationId, protective is not null, cancellationToken);
             if (exit is null)
                 return new TickOutcome(TickResult.Hold, correlationId, Message: "position open; no exit level touched");
 
@@ -600,6 +615,7 @@ public sealed class BotTickExecutor(
         BotPosition openPosition,
         DateTime candleOpenTime,
         string correlationId,
+        bool venueOwnsBracket,
         CancellationToken cancellationToken)
     {
         if (openPosition.ClosedAt is not null || openPosition.Quantity <= 0)
@@ -642,8 +658,11 @@ public sealed class BotTickExecutor(
         decimal exitPrice = 0m;
         DateTime exitCandleOpen = candles[^1].OpenTime.UtcDateTime;   // the candle that triggered, for the message
 
+        // When the venue holds the bracket, a level touch is no longer our exit: the venue's own order
+        // fills at the level and the next tick settles the book from its trade history. Only the
+        // timeout — a position the market simply did not resolve — is still ours to close.
         // Oldest first: the first candle that violates the bracket is the one that ended the trade.
-        foreach (var candle in candles)
+        foreach (var candle in venueOwnsBracket ? [] : candles)
         {
             if (stopLoss is { } stop && (isLong ? candle.Low <= stop : candle.High >= stop))
             {
@@ -857,6 +876,15 @@ public sealed class BotTickExecutor(
         intent.SubmittedAt = DateTime.UtcNow;
         await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
 
+        // A close we place ourselves must not race the venue's resting bracket: cancel it first, then
+        // send the market order that flattens the position.
+        if (action is BotDecisionAction.Close
+            && options.Value.VenueBracketOrders
+            && broker is IProtectiveOrderBroker protectiveBroker)
+        {
+            await protectiveBroker.CancelBracketAsync(intent.Symbol, creds, cancellationToken);
+        }
+
         var placement = await broker.PlaceAsync(
             new BrokerOrderRequest(
                 intent.ClientOrderId, intent.Symbol, bot.Venue, rules,
@@ -931,6 +959,27 @@ public sealed class BotTickExecutor(
 
         if (position is not null)
         {
+            if (action == BotDecisionAction.Open
+                && position.Status == PositionStatus.Open
+                && options.Value.VenueBracketOrders
+                && broker is IProtectiveOrderBroker protective
+                && position.TakeProfitPrice is { } takeProfitLevel
+                && position.StopLossPrice is { } stopLossLevel)
+            {
+                var bracket = await protective.PlaceBracketAsync(
+                    new ProtectiveBracketRequest(
+                        position.Symbol, position.Direction, takeProfitLevel, stopLossLevel),
+                    creds, cancellationToken);
+
+                await audit.AppendAsync(
+                    new BotAuditEntry(
+                        correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
+                        $"Protective bracket {(bracket.Placed ? "placed" : "NOT placed")}: {bracket.Detail}",
+                        BotId: bot.Id, Symbol: position.Symbol, BotPositionId: position.Id,
+                        Detail: new { bracket.Placed, bracket.TakeProfitOrderId, bracket.StopLossOrderId }),
+                    cancellationToken);
+            }
+
             await audit.AppendAsync(
                 new BotAuditEntry(
                     correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
@@ -1355,6 +1404,58 @@ public sealed class BotTickExecutor(
             EvaluatedAt = DateTime.UtcNow,
         };
         await riskDecisions.AddAsync(row, saveNow: true, cancellationToken);
+    }
+
+    /// <summary>
+    /// Settles a position the venue already closed on its own bracket.
+    /// </summary>
+    /// <remarks>
+    /// The venue's trade history is the record here, not our candle logic: it carries the fill price,
+    /// the commission and the realised PnL of the close. Returns false when the position is still open
+    /// (the common case) or when the history cannot be read, so a failed read never fabricates a close.
+    /// </remarks>
+    private async Task<bool> SettleVenueClosedPositionAsync(
+        TradingBot bot,
+        BotPosition position,
+        IProtectiveOrderBroker protective,
+        VenueCredentials? creds,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var live = await protective.GetPositionAsync(position.Symbol, position.Direction, creds, cancellationToken);
+        if (live is not null)
+            return false;
+
+        var report = await protective.TryReadCloseAsync(
+            position.Symbol, position.Direction, position.OpenedAt, creds, cancellationToken);
+        if (report is null)
+            return false;
+
+        var isLong = position.Direction == TradeDirection.Long;
+        var reason = position.TakeProfitPrice is { } tp && (isLong ? report.ExitPrice >= tp : report.ExitPrice <= tp)
+            ? PositionCloseReason.TakeProfitTouched
+            : position.StopLossPrice is { } sl && (isLong ? report.ExitPrice <= sl : report.ExitPrice >= sl)
+                ? PositionCloseReason.StopLossTouched
+                : PositionCloseReason.Manual;
+
+        position.Status = PositionStatus.Closed;
+        position.AverageExitPrice = report.ExitPrice;
+        position.ClosedAt = report.ClosedAtUtc;
+        position.FeesPaid = report.Fees;
+        position.RealizedPnl = report.RealizedPnl - report.Fees;
+        position.CloseReason = reason;
+        await positions.UpdateAsync(position, saveNow: true, cancellationToken);
+
+        await audit.AppendAsync(
+            new BotAuditEntry(
+                correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
+                $"Venue closed {position.Symbol} at {report.ExitPrice} ({reason}); " +
+                $"realised {position.RealizedPnl} after {report.Fees} fees",
+                BotId: bot.Id, Symbol: position.Symbol, BotPositionId: position.Id,
+                Detail: new { report.ExitPrice, report.RealizedPnl, report.Fees, closeReason = reason.ToString() }),
+            cancellationToken);
+
+        return true;
     }
 
     private async Task AdjustBracketAsync(

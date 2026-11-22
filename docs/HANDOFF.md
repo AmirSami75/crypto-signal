@@ -39,6 +39,32 @@ Autonomous crypto futures-trading platform:
 
 ## 3. Recent work log (newest first)
 
+- **2026-11-22 — the bracket now rests at the venue (Algo Order API)**
+
+  The market-exit gap measured earlier (47% simulated vs 18% live on the same geometry) is closed at the
+  source: after a fill the bot leaves a take-profit and a stop-loss **resting at the exchange**, so the
+  exits fill at their own level instead of at market after a candle shows the breach.
+
+  - **The endpoint moved, and the docs lag.** `POST /fapi/v1/order` refuses conditional types with
+    `-4120 Order type not supported for this endpoint. Please use the Algo Order API endpoints instead.`,
+    and `closePosition=true` with limit-style STOP/TAKE_PROFIT answers `-4136 Target strategy invalid`.
+    The working shape, verified against the live testnet: `POST /fapi/v1/algoOrder` with
+    `algoType=CONDITIONAL`, `triggerPrice`, `closePosition=true`, `workingType=CONTRACT_PRICE`,
+    `clientAlgoId` → `{"algoId": …}`. Reads: `GET /fapi/v1/openAlgoOrders?symbol=`.
+  - **`IProtectiveOrderBroker`** (optional interface, so paper/other venues are untouched):
+    `PlaceBracketAsync`, `GetPositionAsync` (`/fapi/v2/positionRisk`), `TryReadCloseAsync`
+    (`/fapi/v1/userTrades` → exit price, realised PnL and commission of the venue's own close), and
+    `CancelBracketAsync` (open algos for the symbol, cancelled by id).
+  - **Executor**: after an opening fill it places the bracket and audits the two algoIds; while a bracket
+    rests, a candle touch is **not** our exit any more (the venue owns it) and only the timeout is —
+    and a timeout close cancels the algos first. The next tick after the venue closes the position reads
+    its trade history and settles the row with the venue's exit price, realised PnL and fees, so the
+    books cannot drift. `Trading:VenueBracketOrders` (default true) is the switch.
+  - **Live proof on the existing position**: AKEUSDT short now has both legs at the exchange —
+    `TAKE_PROFIT_MARKET @ 0.0027229` and `STOP_MARKET @ 0.0028461` in `openAlgoOrders`.
+  - Tests: backend **59/59** (five new: bracket request shape, failed placement, position read, close
+    reconstruction, and the "still open" case).
+
 - **2026-11-22 — phase 1: win rate, measured before it was changed**
 
   One day of live trading produced 33 closed trades at **18.2% wins** (net −2.32 USDT). Before touching

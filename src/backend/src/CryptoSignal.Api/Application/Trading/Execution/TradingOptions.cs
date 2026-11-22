@@ -93,6 +93,13 @@ public sealed class TradingOptions
     public int ScannerSymbolCooldownCandles { get; init; } = 3;
 
     /// <summary>
+    /// When the resolved broker can hold a bracket at the venue, let it: the take-profit and stop-loss
+    /// rest there and fill at their own level instead of at market after a candle shows the breach.
+    /// Off leaves the old candle-driven exits in charge (and on venues without the capability).
+    /// </summary>
+    public bool VenueBracketOrders { get; init; } = true;
+
+    /// <summary>
     /// Narrowest stop-loss a ScannerBot may take, in venue ticks. Below this the ATR bracket quantises
     /// onto the entry price and the position stops out on the next candle — a distance the venue cannot
     /// represent is not a stop. Eight ticks leaves the quantisation error under ~12% of the stop.

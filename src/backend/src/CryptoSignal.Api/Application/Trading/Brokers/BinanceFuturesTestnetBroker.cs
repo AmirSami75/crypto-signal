@@ -47,7 +47,7 @@ public sealed class BinanceFuturesTestnetBroker(
     IHttpClientFactory httpClientFactory,
     IOptions<ExchangeOptions> options,
     ILogger<BinanceFuturesTestnetBroker> logger)
-    : IBroker, IScopedSvcMarker
+    : IBroker, IProtectiveOrderBroker, IScopedSvcMarker
 {
     private readonly IHttpClientFactory _http = httpClientFactory;
     private readonly ExchangeOptions _options = options.Value;
@@ -227,6 +227,267 @@ public sealed class BinanceFuturesTestnetBroker(
         {
             _logger.LogWarning(exception, "{Venue} could not be asked for the {Asset} balance", Venue, quoteAsset);
             return null;
+        }
+    }
+
+
+    // ── protective orders (the venue holds the bracket) ───────────────────────────
+
+    /// <summary>
+    /// Leaves a TAKE_PROFIT_MARKET and a STOP_MARKET resting for the position, both with
+    /// <c>closePosition=true</c> so either one closes the whole thing without a quantity.
+    /// </summary>
+    /// <remarks>
+    /// This is what makes the bracket real. Before it, the only exit was a market order fired from the
+    /// candle that showed the level had been breached — the fill landed several ticks past the level, and
+    /// the same geometry that simulates at 47% wins realized 18% live (2026-11-22).
+    /// </remarks>
+    public async Task<ProtectiveBracket> PlaceBracketAsync(
+        ProtectiveBracketRequest request,
+        VenueCredentials? credentials = null,
+        CancellationToken cancellationToken = default)
+    {
+        var venueCreds = ResolveCredentials(credentials);
+        if (venueCreds is not { HasCredentials: true })
+            return new ProtectiveBracket(false, null, null, "no credentials configured");
+
+        var closeSide = request.Direction == TradeDirection.Long ? "SELL" : "BUY";
+        var positionSide = request.Direction == TradeDirection.Long ? "LONG" : "SHORT";
+        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        async Task<(string? Id, string? Error)> Send(string type, decimal stopPrice, string prefix)
+        {
+            // Conditional orders left /fapi/v1/order (it answers -4120 "not supported for this endpoint,
+            // use the Algo Order API") and closePosition+limit variants are refused with -4136, so the
+            // resting bracket has to be a CONDITIONAL algo order with a triggerPrice. Verified against
+            // the live testnet 2026-11-22: /fapi/v1/algoOrder answers with an algoId.
+            var parameters = new List<KeyValuePair<string, string>>
+            {
+                new("algoType", "CONDITIONAL"),
+                new("symbol", request.Symbol.Trim().ToUpperInvariant()),
+                new("side", closeSide),
+                new("positionSide", positionSide),
+                new("type", type),
+                new("triggerPrice", BinanceJson.Number(stopPrice)),
+                new("closePosition", "true"),
+                new("workingType", "CONTRACT_PRICE"),
+                new("clientAlgoId", $"{prefix}{stamp}"),
+            };
+
+            try
+            {
+                var (status, body) = await SendRawSignedAsync(
+                    HttpMethod.Post, "/fapi/v1/algoOrder", parameters, venueCreds, cancellationToken);
+
+                if (status != HttpStatusCode.OK)
+                    return (null, $"{(int)status} {DescribeError(body, status)}");
+
+                using var document = JsonDocument.Parse(body);
+                return document.RootElement.TryGetProperty("algoId", out var id)
+                    ? (id.ToString(), null)
+                    : (null, "no algoId in the response");
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return (null, exception.Message);
+            }
+        }
+
+        var takeProfit = await Send("TAKE_PROFIT_MARKET", request.TakeProfitPrice, "cstp");
+        var stopLoss = await Send("STOP_MARKET", request.StopLossPrice, "cssl");
+
+        var placed = takeProfit.Id is not null && stopLoss.Id is not null;
+        var detail = placed
+            ? $"tp {takeProfit.Id} @ {request.TakeProfitPrice}, sl {stopLoss.Id} @ {request.StopLossPrice}"
+            : $"tp {(takeProfit.Id ?? "FAILED: " + takeProfit.Error)}, sl {(stopLoss.Id ?? "FAILED: " + stopLoss.Error)}";
+
+        if (!placed)
+            _logger.LogWarning("Protective bracket for {Symbol} was not fully placed: {Detail}",
+                request.Symbol, detail);
+
+        return new ProtectiveBracket(placed, takeProfit.Id, stopLoss.Id, detail);
+    }
+
+    /// <inheritdoc/>
+    public async Task<VenuePosition?> GetPositionAsync(
+        string symbol,
+        TradeDirection direction,
+        VenueCredentials? credentials = null,
+        CancellationToken cancellationToken = default)
+    {
+        var venueCreds = ResolveCredentials(credentials);
+        if (venueCreds is not { HasCredentials: true })
+            return null;
+
+        var parameters = new[]
+        {
+            new KeyValuePair<string, string>("symbol", symbol.Trim().ToUpperInvariant()),
+        };
+
+        try
+        {
+            var (status, body) = await SendRawSignedAsync(
+                HttpMethod.Get, "/fapi/v2/positionRisk", parameters, venueCreds, cancellationToken);
+            if (status != HttpStatusCode.OK)
+                return null;
+
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var wanted = direction == TradeDirection.Long ? "LONG" : "SHORT";
+            foreach (var row in document.RootElement.EnumerateArray())
+            {
+                var side = row.TryGetProperty("positionSide", out var sideElement)
+                    ? sideElement.GetString()
+                    : null;
+                if (!string.Equals(side, wanted, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var amount = decimal.Parse(
+                    row.GetProperty("positionAmt").GetString() ?? "0", CultureInfo.InvariantCulture);
+                if (amount == 0m)
+                    continue;
+
+                var entry = decimal.Parse(
+                    row.GetProperty("entryPrice").GetString() ?? "0", CultureInfo.InvariantCulture);
+                return new VenuePosition(Math.Abs(amount), entry);
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Position read for {Symbol} failed", symbol);
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<VenueCloseReport?> TryReadCloseAsync(
+        string symbol,
+        TradeDirection direction,
+        DateTime openedAtUtc,
+        VenueCredentials? credentials = null,
+        CancellationToken cancellationToken = default)
+    {
+        var venueCreds = ResolveCredentials(credentials);
+        if (venueCreds is not { HasCredentials: true })
+            return null;
+
+        // A minute of slack: the venue's clock and ours disagree by milliseconds, and the opening trade
+        // must be included so its commission is part of the round trip.
+        var startTime = new DateTimeOffset(DateTime.SpecifyKind(openedAtUtc, DateTimeKind.Utc))
+            .AddMinutes(-1).ToUnixTimeMilliseconds();
+
+        var parameters = new[]
+        {
+            new KeyValuePair<string, string>("symbol", symbol.Trim().ToUpperInvariant()),
+            new KeyValuePair<string, string>("startTime", startTime.ToString(CultureInfo.InvariantCulture)),
+            new KeyValuePair<string, string>("limit", "100"),
+        };
+
+        try
+        {
+            var (status, body) = await SendRawSignedAsync(
+                HttpMethod.Get, "/fapi/v1/userTrades", parameters, venueCreds, cancellationToken);
+            if (status != HttpStatusCode.OK)
+                return null;
+
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var closingSide = direction == TradeDirection.Long ? "SELL" : "BUY";
+            decimal closedQty = 0m, closeNotional = 0m, realized = 0m, fees = 0m, peak = 0m;
+            long closedAtMs = 0;
+
+            foreach (var trade in document.RootElement.EnumerateArray())
+            {
+                var side = trade.TryGetProperty("side", out var sideElement) ? sideElement.GetString() : null;
+                var qty = decimal.Parse(trade.GetProperty("qty").GetString() ?? "0", CultureInfo.InvariantCulture);
+                var price = decimal.Parse(trade.GetProperty("price").GetString() ?? "0", CultureInfo.InvariantCulture);
+                var commission = decimal.Parse(
+                    trade.GetProperty("commission").GetString() ?? "0", CultureInfo.InvariantCulture);
+                var time = trade.GetProperty("time").GetInt64();
+
+                if (Math.Abs(qty) > peak)
+                    peak = Math.Abs(qty);
+
+                if (string.Equals(side, closingSide, StringComparison.OrdinalIgnoreCase))
+                {
+                    closedQty += qty;
+                    closeNotional += qty * price;
+                    realized += decimal.Parse(
+                        trade.TryGetProperty("realizedPnl", out var pnl) ? pnl.GetString() ?? "0" : "0",
+                        CultureInfo.InvariantCulture);
+                    fees += Math.Abs(commission);
+                    closedAtMs = Math.Max(closedAtMs, time);
+                }
+                else
+                {
+                    fees += Math.Abs(commission);
+                }
+            }
+
+            if (closedQty <= 0m || closeNotional <= 0m)
+                return null;
+
+            return new VenueCloseReport(
+                closeNotional / closedQty,
+                realized,
+                fees,
+                DateTimeOffset.FromUnixTimeMilliseconds(closedAtMs).UtcDateTime);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Trade history read for {Symbol} failed", symbol);
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task CancelBracketAsync(
+        string symbol,
+        VenueCredentials? credentials = null,
+        CancellationToken cancellationToken = default)
+    {
+        var venueCreds = ResolveCredentials(credentials);
+        if (venueCreds is not { HasCredentials: true })
+            return;
+
+        var parameters = new[]
+        {
+            new KeyValuePair<string, string>("symbol", symbol.Trim().ToUpperInvariant()),
+        };
+
+        try
+        {
+            // Conditional orders live in their own book now, so the market-side cancel-all does not
+            // reach them: read the open algos for the symbol and cancel each one by id.
+            var (status, body) = await SendRawSignedAsync(
+                HttpMethod.Get, "/fapi/v1/openAlgoOrders", parameters, venueCreds, cancellationToken);
+            if (status != HttpStatusCode.OK)
+                return;
+
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return;
+
+            foreach (var order in document.RootElement.EnumerateArray())
+            {
+                if (!order.TryGetProperty("algoId", out var id))
+                    continue;
+
+                await SendRawSignedAsync(
+                    HttpMethod.Delete, "/fapi/v1/algoOrder",
+                    [new KeyValuePair<string, string>("algoId", id.ToString())],
+                    venueCreds, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Cancelling the bracket on {Symbol} failed", symbol);
         }
     }
 
