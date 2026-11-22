@@ -968,7 +968,7 @@ public sealed class BotTickExecutor(
             {
                 var bracket = await protective.PlaceBracketAsync(
                     new ProtectiveBracketRequest(
-                        position.Symbol, position.Direction, takeProfitLevel, stopLossLevel),
+                        position.Symbol, position.Direction, takeProfitLevel, stopLossLevel, rules.TickSize),
                     creds, cancellationToken);
 
                 await audit.AppendAsync(

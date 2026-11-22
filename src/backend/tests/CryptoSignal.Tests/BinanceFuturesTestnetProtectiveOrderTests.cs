@@ -68,6 +68,27 @@ public sealed class BinanceFuturesTestnetProtectiveOrderTests
     }
 
     [Fact]
+    public async Task Quantises_the_levels_onto_the_venue_grid()
+    {
+        // Live failure on 2026-11-22: AKEUSDT answered -1111 "Precision is over the maximum" because an
+        // ATR level can carry ten decimals while the venue's tick has four.
+        var handler = new FakeHttpMessageHandler();
+        handler.Respond("/fapi/v1/algoOrder", HttpStatusCode.OK, "{\"algoId\":7}");
+        var broker = MakeBroker(handler);
+
+        await broker.PlaceBracketAsync(
+            new ProtectiveBracketRequest("AKEUSDT", TradeDirection.Short, 0.0027228572m, 0.0028460714m, 0.0001m),
+            Creds, CancellationToken.None);
+
+        var queries = handler.Requests
+            .Where(r => r.RequestUri!.AbsolutePath == "/fapi/v1/algoOrder")
+            .Select(r => r.RequestUri!.Query).ToList();
+        Assert.Contains(queries, q => q.Contains("triggerPrice=0.0027", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(queries, q => q.Contains("triggerPrice=0.0028", StringComparison.OrdinalIgnoreCase));
+        Assert.All(queries, q => Assert.DoesNotContain("0.0027228572", q, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Reports_a_bracket_that_did_not_fully_place()
     {
         var handler = new FakeHttpMessageHandler();

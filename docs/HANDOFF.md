@@ -39,6 +39,24 @@ Autonomous crypto futures-trading platform:
 
 ## 3. Recent work log (newest first)
 
+- **2026-11-22 (11:30) — the bracket's own precision bug, and what the first six hours showed**
+
+  The automatic bracket failed on both attempts: `Protective bracket NOT placed: tp FAILED: 400 Precision
+  is over the maximum defined for this asset. (code -1111)`. An ATR level carries ten decimals and the
+  venue's tick has four, so `ProtectiveBracketRequest` now carries the instrument's `TickSize` and the
+  adapter truncates both levels onto the grid (a stop must never be *widened* by quantisation). Test
+  added with the real numbers; backend **60/60**. Also removed the last `_logger`-silent failure: the
+  audit row now names which leg failed and why.
+
+  Because the bracket never placed, the three positions since the change were all closed by the timeout
+  (CloseReason 3): AKEUSDT +0.0506, IDOLUSDT +0.2156, and the pre-change AKEUSDT −0.0036 — the first two
+  wins of the run, and both at a price the venue chose, not the bracket.
+
+  **Live verification of the automatic bracket is pending a qualifying signal**: the bot is flat and
+  claiming proposals, but the model is pricing 0.455–0.479 against the 0.50 floor, so
+  `BarrierWithinFittedRange` denies every intent. The floor is not lowered to make the demo busier —
+  a bot trading below its own confidence floor is a worse experiment than a bot that sits out.
+
 - **2026-11-22 — the bracket now rests at the venue (Algo Order API)**
 
   The market-exit gap measured earlier (47% simulated vs 18% live on the same geometry) is closed at the

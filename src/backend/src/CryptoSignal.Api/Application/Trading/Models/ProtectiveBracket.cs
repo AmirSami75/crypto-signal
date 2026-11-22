@@ -13,7 +13,11 @@ public sealed record ProtectiveBracketRequest(
     string Symbol,
     TradeDirection Direction,
     decimal TakeProfitPrice,
-    decimal StopLossPrice);
+    decimal StopLossPrice,
+    // The venue's price grid. ATR levels arrive with ten decimals and the venue answers -1111
+    // "Precision is over the maximum defined for this asset" for anything finer than its tick, so the
+    // levels are quantised here exactly as an order price is.
+    decimal TickSize = 0m);
 
 /// <summary>What the venue answered when asked to hold the bracket.</summary>
 public sealed record ProtectiveBracket(

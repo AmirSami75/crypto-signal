@@ -255,6 +255,14 @@ public sealed class BinanceFuturesTestnetBroker(
         var positionSide = request.Direction == TradeDirection.Long ? "LONG" : "SHORT";
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+        // Truncating, not rounding: a stop must never be widened by the grid (see InstrumentRules).
+        decimal OnGrid(decimal price) => request.TickSize <= 0m
+            ? price
+            : decimal.Truncate(price / request.TickSize) * request.TickSize;
+
+        var takeProfitPrice = OnGrid(request.TakeProfitPrice);
+        var stopLossPrice = OnGrid(request.StopLossPrice);
+
         async Task<(string? Id, string? Error)> Send(string type, decimal stopPrice, string prefix)
         {
             // Conditional orders left /fapi/v1/order (it answers -4120 "not supported for this endpoint,
@@ -293,12 +301,12 @@ public sealed class BinanceFuturesTestnetBroker(
             }
         }
 
-        var takeProfit = await Send("TAKE_PROFIT_MARKET", request.TakeProfitPrice, "cstp");
-        var stopLoss = await Send("STOP_MARKET", request.StopLossPrice, "cssl");
+        var takeProfit = await Send("TAKE_PROFIT_MARKET", takeProfitPrice, "cstp");
+        var stopLoss = await Send("STOP_MARKET", stopLossPrice, "cssl");
 
         var placed = takeProfit.Id is not null && stopLoss.Id is not null;
         var detail = placed
-            ? $"tp {takeProfit.Id} @ {request.TakeProfitPrice}, sl {stopLoss.Id} @ {request.StopLossPrice}"
+            ? $"tp {takeProfit.Id} @ {takeProfitPrice}, sl {stopLoss.Id} @ {stopLossPrice}"
             : $"tp {(takeProfit.Id ?? "FAILED: " + takeProfit.Error)}, sl {(stopLoss.Id ?? "FAILED: " + stopLoss.Error)}";
 
         if (!placed)
