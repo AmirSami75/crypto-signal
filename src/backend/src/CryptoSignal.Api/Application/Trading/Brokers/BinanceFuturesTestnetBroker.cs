@@ -136,14 +136,11 @@ public sealed class BinanceFuturesTestnetBroker(
             parameters.Add(new("timeInForce", MapTimeInForce(request.TimeInForce ?? TimeInForce.GoodTillCancel)));
         }
 
-        if (request.TakeProfitPrice is { } tp)
-        {
-            parameters.Add(new("takeProfit", BinanceJson.Number(tp)));
-        }
-        if (request.StopLossPrice is { } sl)
-        {
-            parameters.Add(new("stopLoss", BinanceJson.Number(sl)));
-        }
+        // `takeProfit` / `stopLoss` are NOT parameters of /fapi/v1/order: the venue ignores them, so a
+        // position opened through this adapter has no resting protection at all (verified 2026-11-22:
+        // an open SHORT with `openOrders: []`). Sending them was a comment pretending to be a feature.
+        // The bracket is enforced by the executor's exit evaluation until venue-side protective orders
+        // are placed explicitly.
 
         return await SendSignedAsync(
             HttpMethod.Post, "/fapi/v1/order", parameters, venueCreds, request.ClientOrderId, cancellationToken);

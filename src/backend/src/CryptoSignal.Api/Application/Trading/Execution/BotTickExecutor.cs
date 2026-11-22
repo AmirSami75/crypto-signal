@@ -6,6 +6,7 @@ using CryptoSignal.Api.Application.Trading.Models;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Clients;
 using CryptoSignal.Api.Contracts;
+using CryptoSignal.Api.Domain.Constants;
 using CryptoSignal.Api.Domain.Enums.Trading;
 using CryptoSignal.Api.Domain.Models.Trading;
 using CryptoSignal.Infra.Base.DB.AbstractRepo;
@@ -413,6 +414,33 @@ public sealed class BotTickExecutor(
 
         if (candidates.Count == 0)
             return null;
+
+        // A market the bot just traded sits out a cooldown: a scanner re-claims its own winner — and
+        // its own loser — on the next tick, and repeating one call is not a strategy.
+        var cooldownCandles = Math.Max(0, settings.ScannerSymbolCooldownCandles);
+        if (cooldownCandles > 0 && candidates.Count > 1)
+        {
+            var candleSpan = CandleInterval.TryToTimeSpan(bot.Interval, out var span)
+                ? span
+                : TimeSpan.FromMinutes(5);
+            var cooldownStart = DateTime.UtcNow - candleSpan * cooldownCandles;
+            var cooling = await positions.TableNoTracking
+                .Where(p => p.BotId == bot.Id
+                            && p.ClosedAt != null
+                            && p.ClosedAt >= cooldownStart)
+                .Select(p => p.Symbol)
+                .ToListAsync(cancellationToken);
+
+            if (cooling.Count > 0)
+            {
+                var coolingSet = cooling.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var remaining = candidates
+                    .Where(c => !coolingSet.Contains(c.Symbol))
+                    .ToList();
+                if (remaining.Count > 0)
+                    candidates = remaining;
+            }
+        }
 
         // A bracket the venue's grid cannot hold is not a bracket. Walk the ranked list and take the
         // first proposal whose stop survives quantisation; a market whose 14-period ATR is narrower than

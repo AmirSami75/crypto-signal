@@ -39,6 +39,37 @@ Autonomous crypto futures-trading platform:
 
 ## 3. Recent work log (newest first)
 
+- **2026-11-22 — phase 1: win rate, measured before it was changed**
+
+  One day of live trading produced 33 closed trades at **18.2% wins** (net −2.32 USDT). Before touching
+  anything, every signal of the day was replayed on the venue's own candles to find out which lever
+  actually moves the win rate.
+
+  - **Sweep**: 9,603 scanner signals / 474 symbols / 23 h → 242 symbols with a qualified proposal
+    (confidence ≥ 0.50, score ≥ 0.05). Each of the 120 (TP, SL, hold) cells was simulated sequentially
+    per symbol (no overlapping trades — the E8 rule), fees 10 bps + 5 bps slippage per side, adverse
+    side wins an ambiguous candle.
+  - **The live cell is the worst of the plausible ones**: TP 2.0 / SL 1.0 / hold 24 scores **47.3%
+    wins, −0.034R** in the simulation — and the live bot realized 18.2% on the same geometry.
+  - **The gap is execution, not geometry**: our exits are market orders fired from the candle that
+    showed the level was breached, and the venue holds no resting protection at all — verified against
+    the exchange: an open SHORT with `openOrders: []`. The adapter was sending `takeProfit`/`stopLoss`
+    to `/fapi/v1/order`, which is not a parameter of that endpoint; the venue ignores them. Those params
+    are gone.
+  - **The 1:1 cell clears the phase-1 target**: TP 2.0 / SL 2.0 / hold 12 → **55.4% wins, +0.0235R**
+    over 451 trades. Honest caveat, recorded rather than hidden: bootstrap 95% CI is
+    **[-0.139, +0.185]** (includes zero) and the day splits into +0.41R then −0.44R, so this is a win
+    rate change, **not** a proven edge. At 1:1 geometry a 50% win rate is break-even by construction;
+    the simulation says 55%.
+  - **Applied**: bot bracket → TP 2.0 ATR / SL 2.0 ATR, `MaxHoldingPeriods` 24 → 12.
+  - **Per-symbol cooldown** (`ScannerSymbolCooldownCandles`, default 3): a scanner re-claimed its own
+    loser on the next tick (SKYAIUSDT was entered ten times in one day); a market it just closed now
+    sits out three candles.
+  - Tests: backend **54/54**.
+  - **Next, and it is the real lever**: place `STOP_MARKET` + `TAKE_PROFIT_MARKET` (`closePosition=true`)
+    at the venue right after a fill, and settle the position row when the venue closes it. Until exits
+    fill at the level, no bracket reproduces its simulated win rate.
+
 - **2026-11-21 (17:35) — the stop was narrower than a tick; scanner now refuses those markets**
 
   Eleven hours of soak produced 14 closed trades (2 wins / 10 losses / 2 flat, net **−1.47 USDT**,

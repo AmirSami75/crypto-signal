@@ -86,6 +86,13 @@ public sealed class TradingOptions
     public int ScannerCandidateDepth { get; init; } = 12;
 
     /// <summary>
+    /// Candles a scanner bot must wait before re-entering a market it just traded. Without it the bot
+    /// re-claims the same symbol on the very next tick (SKYAIUSDT was entered ten times in one day),
+    /// which turns one bad call into a run of identical bad calls.
+    /// </summary>
+    public int ScannerSymbolCooldownCandles { get; init; } = 3;
+
+    /// <summary>
     /// Narrowest stop-loss a ScannerBot may take, in venue ticks. Below this the ATR bracket quantises
     /// onto the entry price and the position stops out on the next candle — a distance the venue cannot
     /// represent is not a stop. Eight ticks leaves the quantisation error under ~12% of the stop.
