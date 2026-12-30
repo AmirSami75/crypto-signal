@@ -1,0 +1,441 @@
+{
+  "experiment_id": "E15",
+  "date": "2026-12-27",
+  "family_id": "5m-pooled-gbdt-1",
+  "feature_hash": "a8ec4b228987cd4cdf2ae036c0c1b3e2ec9a19c7b588939fb86983e78e3b90f3",
+  "feature_count": 45,
+  "seed": 20261227,
+  "data": {
+    "files": [
+      {
+        "path": "research_lab/artifacts/e15_dataset_majors.parquet",
+        "sha256": "638dd33384a73f3333e02fd406031be10096107ad5f9400e25253ca6912b950c",
+        "bytes": 1019919844,
+        "rows": 4261830
+      },
+      {
+        "path": "research_lab/artifacts/e15_dataset_alts.parquet",
+        "sha256": "e69626ca2c4355cacf360045a495caa8a430f70c52e26a49ca976a3f0a5be69b",
+        "bytes": 764178388,
+        "rows": 3643798
+      }
+    ],
+    "rows": {
+      "dev": 4273668,
+      "reuse": 2637880,
+      "holdout": 994080
+    },
+    "symbols": [
+      "ADAUSDT",
+      "BNBUSDT",
+      "BTCUSDT",
+      "DOGEUSDT",
+      "ETHUSDT",
+      "SOLUSDT",
+      "XRPUSDT",
+      "XMRUSDT",
+      "BRUSDT",
+      "INITUSDT",
+      "SKYAIUSDT",
+      "HUSDT",
+      "SQDUSDT",
+      "ICNTUSDT",
+      "IDOLUSDT",
+      "TAGUSDT",
+      "AKEUSDT",
+      "BLESSUSDT",
+      "HANAUSDT"
+    ],
+    "major_symbols": [
+      "ADAUSDT",
+      "BNBUSDT",
+      "BTCUSDT",
+      "DOGEUSDT",
+      "ETHUSDT",
+      "SOLUSDT",
+      "XRPUSDT"
+    ],
+    "alt_symbols": [
+      "XMRUSDT",
+      "BRUSDT",
+      "INITUSDT",
+      "SKYAIUSDT",
+      "HUSDT",
+      "SQDUSDT",
+      "ICNTUSDT",
+      "IDOLUSDT",
+      "TAGUSDT",
+      "AKEUSDT",
+      "BLESSUSDT",
+      "HANAUSDT"
+    ],
+    "label_spec": "fee_aware_labels.labelled_bars tp_atr=2.0 sl_atr=1.0 horizon=48 atr_window=14 cost_bps=14.0 delta=0.0 (next-bar-open entry, adverse-first ties, timeout marked to market); p_star=(1.0+cost_atr)/3.0; 3-class TP-first(+1)/SL-first(-1)/timeout(0)",
+    "cost_tier": "14 bps round-trip (fee+slippage)"
+  },
+  "models": {
+    "A": {
+      "description": "baseline HGB, 32 deduped repo features, majors-only (no MTF/vol block, no alts)",
+      "kind": "hgb",
+      "best_iter": 1,
+      "fit_s": 9.885701143997721,
+      "rows_used": 2937326,
+      "rows_total": 2937326,
+      "subsample_factor": 1,
+      "row": {
+        "n": 2637880,
+        "log_loss": 0.6705393625802034,
+        "ece15": 0.0055296800387553465,
+        "brier_tp": 0.22171611372404282,
+        "brier_multi": 0.45190477882187324,
+        "macro_f1": 0.278357128848902
+      },
+      "book": {
+        "trades": 23,
+        "win_rate": 0.34782608695652173,
+        "mean_net_r": 0.05700939764147219,
+        "profit_factor": 1.090059706646258,
+        "total_net_r": 1.3112161457538605,
+        "lb95": -0.5563022808038762,
+        "days_with_trades": 14
+      }
+    },
+    "B": {
+      "description": "pooled HGB, 45 features + symbol categorical, all 19 symbols",
+      "kind": "hgb",
+      "best_iter": 44,
+      "fit_s": 42.91139578202274,
+      "rows_used": 4273668,
+      "rows_total": 4273668,
+      "subsample_factor": 1,
+      "row": {
+        "n": 2637880,
+        "log_loss": 0.6627116657571708,
+        "ece15": 0.004199161603792153,
+        "brier_tp": 0.22157424087622862,
+        "brier_multi": 0.45054311772102473,
+        "macro_f1": 0.2752181232198366
+      },
+      "book": {
+        "trades": 3151,
+        "win_rate": 0.32719771501110756,
+        "mean_net_r": -0.10040573962860375,
+        "profit_factor": 0.8591224277931159,
+        "total_net_r": -316.3784855697304,
+        "lb95": -0.1510273102352822,
+        "days_with_trades": 212
+      }
+    },
+    "C": {
+      "description": "pooled LightGBM, 45 features + symbol categorical, all 19 symbols",
+      "kind": "lgbm",
+      "best_iter": 88,
+      "fit_s": 35.67440961999819,
+      "rows_used": 4273668,
+      "rows_total": 4273668,
+      "subsample_factor": 1,
+      "row": {
+        "n": 2637880,
+        "log_loss": 0.6619507442056346,
+        "ece15": 0.00478531000410819,
+        "brier_tp": 0.2215893678307887,
+        "brier_multi": 0.45036123130394334,
+        "macro_f1": 0.2702758027774417
+      },
+      "book": {
+        "trades": 3999,
+        "win_rate": 0.33083270817704424,
+        "mean_net_r": -0.09836842226193834,
+        "profit_factor": 0.8625587367228501,
+        "total_net_r": -393.37532062549144,
+        "lb95": -0.1400937131832706,
+        "days_with_trades": 223
+      }
+    },
+    "D": {
+      "description": "pooled LightGBM, 45 features without symbol categorical, all 19 symbols",
+      "kind": "lgbm",
+      "best_iter": 91,
+      "fit_s": 37.72800399409607,
+      "rows_used": 4273668,
+      "rows_total": 4273668,
+      "subsample_factor": 1,
+      "row": {
+        "n": 2637880,
+        "log_loss": 0.6619010729365344,
+        "ece15": 0.00480738856049451,
+        "brier_tp": 0.22161364400359257,
+        "brier_multi": 0.45038740511729664,
+        "macro_f1": 0.2697635959867674
+      },
+      "book": {
+        "trades": 3639,
+        "win_rate": 0.33553173948887055,
+        "mean_net_r": -0.07575392957795211,
+        "profit_factor": 0.8926794811935183,
+        "total_net_r": -275.66854973416775,
+        "lb95": -0.12336357314711675,
+        "days_with_trades": 222
+      }
+    }
+  },
+  "selected_model": "D",
+  "selection_reason": "lowest reuse log loss (0.661901) among A-D; iteration count 91 chosen by reuse early stopping / log loss",
+  "ablations_reuse_only": {
+    "B-A": {
+      "delta_log_loss": -0.007827696823032637,
+      "delta_mean_net_r": -0.15741513727007594,
+      "delta_ece15": -0.0013305184349631932
+    },
+    "C-B": {
+      "delta_log_loss": -0.0007609215515361756,
+      "delta_mean_net_r": 0.002037317366665403,
+      "delta_ece15": 0.0005861484003160363
+    },
+    "C-D": {
+      "delta_log_loss": 4.9671269100159954e-05,
+      "delta_mean_net_r": -0.02261449268398623,
+      "delta_ece15": -2.2078556386320725e-05
+    }
+  },
+  "holdout_single_look": {
+    "selected_model": "D",
+    "selected": {
+      "row": {
+        "n": 994080,
+        "log_loss": 0.662447022016008,
+        "ece15": 0.006576842489442301,
+        "brier_tp": 0.2218949360993415,
+        "brier_multi": 0.45118886979518974,
+        "macro_f1": 0.27321550630045927,
+        "deciles": [
+          {
+            "decile": 1,
+            "n": 99408,
+            "mean_p": 0.2939229260208054,
+            "obs_rate": 0.32857516497666184,
+            "gap": -0.03465223895585645
+          },
+          {
+            "decile": 2,
+            "n": 99408,
+            "mean_p": 0.3159595695924633,
+            "obs_rate": 0.31577941413165944,
+            "gap": 0.0001801554608038547
+          },
+          {
+            "decile": 3,
+            "n": 99408,
+            "mean_p": 0.3232508365663172,
+            "obs_rate": 0.31336512151939483,
+            "gap": 0.009885715046922372
+          },
+          {
+            "decile": 4,
+            "n": 99408,
+            "mean_p": 0.32797992089707095,
+            "obs_rate": 0.3272271849348141,
+            "gap": 0.0007527359622568341
+          },
+          {
+            "decile": 5,
+            "n": 99408,
+            "mean_p": 0.3324018971618908,
+            "obs_rate": 0.33728673748591664,
+            "gap": -0.004884840324025863
+          },
+          {
+            "decile": 6,
+            "n": 99408,
+            "mean_p": 0.33668932032108745,
+            "obs_rate": 0.3343694672460969,
+            "gap": 0.002319853074990552
+          },
+          {
+            "decile": 7,
+            "n": 99408,
+            "mean_p": 0.3410288724092983,
+            "obs_rate": 0.3354056011588605,
+            "gap": 0.005623271250437822
+          },
+          {
+            "decile": 8,
+            "n": 99408,
+            "mean_p": 0.3452803059731837,
+            "obs_rate": 0.3451030098181233,
+            "gap": 0.00017729615506040242
+          },
+          {
+            "decile": 9,
+            "n": 99408,
+            "mean_p": 0.34946108289862804,
+            "obs_rate": 0.3487546273941735,
+            "gap": 0.0007064555044545284
+          },
+          {
+            "decile": 10,
+            "n": 99408,
+            "mean_p": 0.3637148374388627,
+            "obs_rate": 0.33309190407210687,
+            "gap": 0.03062293336675581
+          }
+        ],
+        "ece15_bins": [
+          {
+            "bin": 0,
+            "lo": 0.0,
+            "hi": 0.06666666666666667,
+            "n": 310,
+            "mean_p": 0.02325302243535995,
+            "obs_rate": 0.21935483870967742,
+            "gap": 0.19610181627431747
+          },
+          {
+            "bin": 1,
+            "lo": 0.06666666666666667,
+            "hi": 0.13333333333333333,
+            "n": 94,
+            "mean_p": 0.10076379821198449,
+            "obs_rate": 0.19148936170212766,
+            "gap": 0.09072556349014317
+          },
+          {
+            "bin": 2,
+            "lo": 0.13333333333333333,
+            "hi": 0.2,
+            "n": 365,
+            "mean_p": 0.17666930098600184,
+            "obs_rate": 0.22465753424657534,
+            "gap": 0.0479882332605735
+          },
+          {
+            "bin": 3,
+            "lo": 0.2,
+            "hi": 0.26666666666666666,
+            "n": 5348,
+            "mean_p": 0.24760431898062027,
+            "obs_rate": 0.3053477935676889,
+            "gap": 0.057743474587068605
+          },
+          {
+            "bin": 4,
+            "lo": 0.26666666666666666,
+            "hi": 0.3333333333333333,
+            "n": 463602,
+            "mean_p": 0.31897852928539155,
+            "obs_rate": 0.3240257807343368,
+            "gap": 0.005047251448945245
+          },
+          {
+            "bin": 5,
+            "lo": 0.3333333333333333,
+            "hi": 0.4,
+            "n": 521959,
+            "mean_p": 0.34616589546658394,
+            "obs_rate": 0.33939255765299575,
+            "gap": 0.006773337813588187
+          },
+          {
+            "bin": 6,
+            "lo": 0.4,
+            "hi": 0.4666666666666667,
+            "n": 2178,
+            "mean_p": 0.42162980967153285,
+            "obs_rate": 0.31450872359963267,
+            "gap": 0.10712108607190018
+          },
+          {
+            "bin": 7,
+            "lo": 0.4666666666666667,
+            "hi": 0.5333333333333333,
+            "n": 198,
+            "mean_p": 0.48568884442695953,
+            "obs_rate": 0.3181818181818182,
+            "gap": 0.16750702624514135
+          },
+          {
+            "bin": 8,
+            "lo": 0.5333333333333333,
+            "hi": 0.6,
+            "n": 26,
+            "mean_p": 0.556284381623534,
+            "obs_rate": 0.5384615384615384,
+            "gap": 0.01782284316199556
+          }
+        ]
+      },
+      "book": {
+        "trades": 2163,
+        "win_rate": 0.3273231622746186,
+        "mean_net_r": -0.1003938489399809,
+        "profit_factor": 0.8590037002726953,
+        "total_net_r": -217.1518952571787,
+        "lb95": -0.15673422227204614,
+        "days_with_trades": 84
+      }
+    },
+    "baseline_A": {
+      "row": {
+        "n": 994080,
+        "log_loss": 0.6722064290904478,
+        "ece15": 0.005099422681481895,
+        "brier_tp": 0.22190280806381046,
+        "brier_multi": 0.45274618738460354,
+        "macro_f1": 0.28110154444061136
+      },
+      "book": {
+        "trades": 6,
+        "win_rate": 0.5,
+        "mean_net_r": 0.2258821576833725,
+        "profit_factor": 1.442079258297457,
+        "total_net_r": 1.355292946100235,
+        "lb95": -1.0293151537577312,
+        "days_with_trades": 5
+      }
+    },
+    "take_all_sequential": {
+      "trades": 69259,
+      "win_rate": 0.32066590623601265,
+      "mean_net_r": -0.4981717272004277,
+      "profit_factor": 0.49948009373393787,
+      "total_net_r": -34502.87565417442,
+      "lb95": -0.5365016636746853,
+      "days_with_trades": 91
+    },
+    "take_all_all_rows": {
+      "trades": 994080,
+      "win_rate": 0.3308858441976501,
+      "mean_net_r": -0.4708699802295321,
+      "profit_factor": 0.520085784639193,
+      "total_net_r": -468082.4299465733,
+      "lb95": -0.5008480963819733,
+      "days_with_trades": 91
+    }
+  },
+  "gate_results": {
+    "criterion": "net expectancy > 0 with 95% day-block LB > 0 AND PF >= 1.10 AND trades >= 300 AND ECE15 < 0.02 on the single sealed holdout",
+    "net_expectancy_gt_0": false,
+    "boot_lb95_gt_0": false,
+    "profit_factor_ge_1_10": false,
+    "trades_ge_300": true,
+    "ece_lt_0_02": true,
+    "all_pass": false
+  },
+  "verdict": "REJECT",
+  "failure_reason": "REJECT: failed gates net_expectancy_gt_0, boot_lb95_gt_0, profit_factor_ge_1_10; holdout trades=2163, mean_net_r=-0.100394, lb95=-0.156734, PF=0.8590, ECE15=0.006577",
+  "fit_times_s": {
+    "A": 9.885701143997721,
+    "B": 42.91139578202274,
+    "C": 35.67440961999819,
+    "D": 37.72800399409607
+  },
+  "peak_rss_mb": 6482.31640625,
+  "elapsed_s": 153.35364300501533,
+  "artifact": {
+    "saved": true,
+    "model_path": "research_lab/artifacts/e15_selected_model.joblib",
+    "config_path": "research_lab/artifacts/e15_selected_config.json",
+    "model_mb": 0.9399471282958984,
+    "config_mb": 0.0029497146606445312,
+    "note": "saved (well below ~150MB)"
+  }
+}

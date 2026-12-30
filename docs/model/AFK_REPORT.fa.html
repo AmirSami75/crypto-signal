@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>گزارش کارهای مدت غیبت — دور دوم</title>
+<style>
+  @font-face { font-family:'Vazirmatn'; src:url('../../src/frontend/public/fonts/vazirmatn-arabic-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Vazirmatn'; src:url('../../src/frontend/public/fonts/vazirmatn-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'JetBrains Mono'; src:url('../../src/frontend/public/fonts/jbmono.woff2') format('woff2'); font-weight:100 800; font-display:swap; }
+  :root { --bg:#05090a; --panel:#071314; --line:#163833; --line-soft:#0e2724; --ink:#eef2e4; --muted:#a3b8af; --dim:#7d968d; --mint:#3ff3a4; --gold:#f5c84a; --coral:#ff5260; --teal:#3bdfd0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background: radial-gradient(1100px 520px at 72% -10%, rgb(63 243 164 / .08), transparent 60%), radial-gradient(800px 420px at 8% 108%, rgb(59 223 208 / .05), transparent 55%), var(--bg); background-attachment:fixed; color:var(--ink); font-family:'Vazirmatn', Tahoma, sans-serif; font-size:15.5px; line-height:1.95; }
+  .page { max-width:1020px; margin:0 auto; padding:28px 22px 64px; }
+  header.hero { border:1px solid var(--line); background:linear-gradient(180deg, rgb(10 27 25/.95), rgb(6 17 18/.95)); padding:26px 26px 20px; position:relative; margin-bottom:22px; }
+  .kicker { font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:.16em; color:var(--mint); margin:0 0 8px; }
+  h1 { margin:0 0 10px; font-size:clamp(1.5rem, 3.2vw, 2.1rem); line-height:1.5; font-weight:800; text-wrap:balance; }
+  h2 { margin:34px 0 12px; font-size:1.22rem; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  h2::before { content:'• '; color:var(--mint); }
+  p { color:#d8e2d6; }
+  strong { color:#fff; }
+  hr { border:0; border-top:1px dashed var(--line-soft); margin:30px 0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 18px; font-size:13px; display:block; overflow-x:auto; background:rgb(7 19 20/.55); }
+  thead th { background:rgb(10 27 25/.9); color:var(--mint); font-weight:600; }
+  th, td { border:1px solid var(--line-soft); padding:7px 10px; text-align:right; vertical-align:top; line-height:1.8; }
+  code { font-family:'JetBrains Mono', 'Vazirmatn', monospace; font-size:.86em; background:rgb(63 243 164/.07); border:1px solid rgb(63 243 164/.14); padding:1px 5px; border-radius:2px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
+  ol, ul { padding-right:1.3rem; }
+  li { margin:6px 0; }
+  @media print { body { background:#fff; color:#111; } .page { max-width:none; padding:0; } p { color:#222; } header.hero, table { background:#fff; } th, td { border-color:#bbb; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <p class="kicker">CRYPTOSIGNAL // AFK REPORT · 2026-12-27</p>
+    <h1>گزارش کارهای انجام‌شده در مدت غیبت — دور دوم</h1>
+  </header>
+<p><strong>تاریخ:</strong> ۲۷ دسامبر ۲۰۲۶ (۶ دی ۱۴۰۵) · <strong>ربات‌ها:</strong> هر ۴۰ ربات در حالت Paused · <strong>هیچ مدلی از گیت رد نشد</strong>
+<strong>سند فنی کامل:</strong> <code>docs/model/PROGRAMME_REPORT.md</code> (بخش Round 2) · <strong>دفتر آزمایش‌ها:</strong> <code>src/signal-ml/research_lab/experiments/LEDGER.json</code> (۲۲ رکورد)</p>
+<hr />
+<h2>خلاصهٔ یک‌نگاه</h2>
+<p>در مدتی که نبودید، طبق انتخاب شما (گزینهٔ b) این کارها انجام شد:</p>
+<ol>
+<li><strong>دیتاست‌های ۱ساعته و ۴ساعته با برچسب fee-aware</strong> از روی ۱۹ نماد (۷ جفت بزرگ + ۱۲ آلت واقعی ناوگان) ساخته شد.</li>
+<li><strong>مدل‌های ۱h و ۴h آموزش دیدند و روی دادهٔ تازه (دسامبر ۲۰۲۶) و هولدآوت آزمون شدند</strong> — با حساسیت کارمزد ۱۴/۸/۴ بیپ (سناریوی ورود maker).</li>
+<li><strong>نشتی حسابداری</strong> (۱۱ از ۳۴۷ معامله) ریشه‌یابی و رفع شد + تست.</li>
+<li><strong>تشخیص کامل نشتی اجرا (capture)</strong> با تفکیک دقیق −۰٫۴۰۴R در هر معامله نوشته شد.</li>
+<li><strong>رفع شمارهٔ ۱ اجرا پیاده شد:</strong> براکت‌ها از <code>closePosition=true</code> به <strong>quantity + reduceOnly</strong> تغییر کردند، لغو الگو فقط برای همان پوزیشن، لغو لگ خواهر پس از پر شدن، و قفل «یک پوزیشن در هر (اتصال، نماد)».</li>
+<li><strong>متا-لیبلینگ ۴h</strong> (آخرین آزمون ارزان) انجام شد → هیچ چیزی اضافه نکرد.</li>
+<li>همهٔ نتایج در دفتر آزمایش‌ها ثبت و در <code>PROGRAMME_REPORT.md</code> و <code>HANDOFF.md</code> به‌روز شد.</li>
+</ol>
+<p><strong>نتیجهٔ کلی:</strong> هیچ‌کدام از مدل‌های ۵m / ۱h / ۴h گیت پذیرش را پاس نکردند. ربات‌ها همچنان <strong>متوقف</strong> هستند و مدل سروشدهٔ فعلی دست‌نخورده مانده. اما زیرساخت، داده، تست‌ها و رفع باگ‌ها حالا آماده‌اند.</p>
+<hr />
+<h2>۱) دیتاست‌های جدید ۱ساعته و ۴ساعته (E19)</h2>
+<p>از تاریخچهٔ ۵ دقیقه‌ای ۱۹ نماد (تا ۲۶ دسامبر ۲۰۲۶) کندل‌های ۱h و ۴h ساخته شد (فقط باکت‌های کامل: ۱۲ کندل ۵m برای ۱h و ۴۸ کندل برای ۴h).
+فیچرها: همان ۳۲ فیچر پاک‌شدهٔ قبلی + بلوک MTF (برای ۱h از ۴h؛ برای ۴h از روزانه) + بلوک رژیم نوسان (۴ فیچر) + پارامترهای براکت و جهت = ۴۵ فیچر.
+برچسب‌ها: سه‌گانهٔ fee-aware با <strong>TP = 2×ATR، SL = 1×ATR، هزینه ۱۴ بیپ</strong>، افق <strong>۲۴ کندل</strong> برای ۱h و <strong>۱۲ کندل</strong> برای ۴h.</p>
+<table>
+<thead>
+<tr>
+<th>دیتاست</th>
+<th style="text-align: right;">ردیف</th>
+<th>dev / reuse / holdout / <strong>دسامبر تازه</strong></th>
+<th>TP / SL / timeout</th>
+<th>میانگین r_net به تفکیک split</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1h</strong> (افق ۲۴)</td>
+<td style="text-align: right;">۶۵۶٬۶۹۶</td>
+<td>۳۳۱٬۰۸۸ / ۲۱۹٬۸۱۶ / ۸۲٬۹۹۲ / ۲۲٬۸۰۰</td>
+<td>۳۱٫۲٪ / ۶۴٫۵٪ / ۴٫۱٪</td>
+<td>−۰٫۱۳۹ / −۰٫۱۲۹ / −۰٫۱۱۰ / −۰٫۰۸۵</td>
+</tr>
+<tr>
+<td><strong>4h</strong> (افق ۱۲)</td>
+<td style="text-align: right;">۱۴۳٬۴۳۸</td>
+<td>۶۳٬۰۷۶ / ۵۴٬۱۴۲ / ۲۰٬۷۴۸ / ۵٬۴۷۲</td>
+<td>۲۵–۲۶٪ / ۵۶–۵۹٪ / ۱۵–۱۹٪</td>
+<td>−۰٫۰۷۰ / −۰٫۰۵۵ / −۰٫۰۳۱ / <strong>−۰٫۰۰۰۰۴۵</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>در ۴h نسبت هزینه به ATR آن‌قدر کوچک شده که <strong>میانگینِ کل کاندیداها (بدون هیچ انتخابی) تقریباً سربه‌سر است</strong> — اولین دیتاستی که این‌طور است.</li>
+<li>۹۱۰ باکت ناقص ۱h و ۲۳۹ باکت ناقص ۴h حذف شد؛ شکاف شناخته‌شدهٔ ۲۶ اوت تا ۱ سپتامبر (بین CSv پایه و افزونه) ثبت شد.</li>
+<li>فایل‌ها: <code>research_lab/artifacts/e19_dataset_1h.parquet</code> (۱۰۵٫۶ مگابایت) و <code>e19_dataset_4h.parquet</code> (۲۱٫۴ مگابایت) + <code>docs/model/e19_datasets_manifest.md</code>.</li>
+</ul>
+<hr />
+<h2>۲) آموزش و آزمون مدل‌های ۱h و ۴h (E19)</h2>
+<p>LightGBM مشترک ۱۹ نماد روی ۴۵ فیچر، ۳ کلاسه، وزن مساوی برای هر نماد، early-stopping روی بلوک reuse؛ قانون تصمیم از قبل تعیین‌شده: <strong>معامله وقتی p_TP ≥ p_star</strong> (آستانهٔ اختصاصی هر ردیف = (۱ + cost_atr)/۳)، کتاب متوالی و بدون هم‌پوشانی.</p>
+<table>
+<thead>
+<tr>
+<th>تایم‌فریم</th>
+<th>مدل</th>
+<th style="text-align: right;">LL روی reuse</th>
+<th>LL / ECE هولدآوت</th>
+<th>LL / ECE دسامبر تازه</th>
+<th>کتاب هولدآوت (۱۴ بیپ)</th>
+<th>کتاب دسامبر تازه</th>
+<th>حکم</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1h</strong></td>
+<td>۹۱ درخت</td>
+<td style="text-align: right;">۰٫۷۶۶۶</td>
+<td>۰٫۷۷۴۳ / ۰٫۰۱۲</td>
+<td>۰٫۷۷۲۱ / <strong>۰٫۰۲۸</strong></td>
+<td>۸۹۸ معامله · −۰٫۰۷۷۶R · PF ۰٫۸۸۸ · LB −۰٫۱۷۰</td>
+<td>۴۰۶ معامله · <strong>−۰٫۱۴۱۸R</strong> · PF ۰٫۸۰۱ · LB −۰٫۲۷۶</td>
+<td><strong>REJECT</strong></td>
+</tr>
+<tr>
+<td><strong>4h</strong></td>
+<td>۵۲ درخت</td>
+<td style="text-align: right;">۰٫۹۴۱۱</td>
+<td>۰٫۹۴۶۷ / ۰٫۰۳۱</td>
+<td>۰٫۹۸۱۹ / <strong>۰٫۰۴۹</strong></td>
+<td><strong>۱۹۱ معامله · +۰٫۰۱۰۱R · PF ۱٫۰۱۶</strong> · LB −۰٫۱۹۸</td>
+<td>۹۹ معامله · <strong>−۰٫۰۷۸۹R</strong> · PF ۰٫۸۷۲</td>
+<td><strong>INCONCLUSIVE</strong> (۹۹ &lt; ۳۰۰ معامله)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>حساسیت به کارمزد (سناریوی maker):</strong></p>
+<table>
+<thead>
+<tr>
+<th>تایم‌فریم</th>
+<th>۱۴ بیپ</th>
+<th>۸ بیپ</th>
+<th>۴ بیپ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>۱h — هولدآوت / دسامبر</td>
+<td>−۰٫۰۷۸ / −۰٫۱۴۲</td>
+<td>−۰٫۰۴۷ / −۰٫۱۴۴</td>
+<td>−۰٫۰۲۹ / −۰٫۰۸۸</td>
+</tr>
+<tr>
+<td>۴h — هولدآوت / دسامبر</td>
+<td>+۰٫۰۱۰ / −۰٫۰۷۹</td>
+<td>−۰٫۰۲۶ / −۰٫۰۷۴</td>
+<td>−۰٫۰۱۱ / −۰٫۰۵۷</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>تفسیر:</strong> حتی با کارمزد ۴ بیپ هم منفی می‌ماند؛ پس مشکل فقط کارمزد نیست — قدرت انتخاب مدل کم است. در ۴h نیز کالیبراسیون ضعیف است (ECE حدود ۰٫۰۵) و نمونهٔ دسامبر (۹۹ معامله) کم‌توان است. بهترین چیزی که داریم همان هولدآوت ۴h با PF ۱٫۰۱۶ است، نه چیزی که بتوان رویش حساب کرد.</li>
+</ul>
+<p>مدل‌ها ذخیره شدند: <code>research_lab/artifacts/e19_model_1h.joblib</code> (۰٫۹۳ مگابایت)، <code>e19_model_4h.joblib</code> (۰٫۵۵ مگابایت) + کانفیگ‌ها. گزارش: <code>E19_RESULT.md</code>.</p>
+<hr />
+<h2>۳) رفع نشتی حسابداری (۱۱ از ۳۴۷ معامله)</h2>
+<ul>
+<li><strong>ریشه:</strong> بروکر تست‌نت، <code>userTrades</code> را برای <strong>کل اتصال صرافی</strong> می‌خواند؛ پس <code>RealizedPnl</code> و کارمزدِ همهٔ ربات‌هایی که هم‌زمان روی یک نماد بسته می‌شدند با هم جمع می‌شد. اثبات عددی: دستهٔ SKYAIUSDT با ۵ ربات، جمع −۱٫۴۸۶۹۲ برابر با مقدار ثبت‌شده (نسبت ۶٫۲ برابر).</li>
+<li><strong>رفع:</strong> <code>VenueCloseReport.ClosedQuantity / ClosingFees</code> اضافه شد و <code>PositionAccounting.SettleVenueClose()</code> سود/زیان خودِ ربات را از ورود/تعداد/خروج خودش بازسازی می‌کند و سهم کارمزد بستن (مثلاً ۹۲ از ۴۵۲) را سرشکن می‌کند.</li>
+<li>یک تست جدید؛ کل مجموعه ۹۷/۹۷ سبز شد.</li>
+<li><strong>SQL بازگردانی تاریخی</strong> در سند پیشنهاد شده ولی اجرا نشده است (<code>docs/model/accounting_leak_fix.md</code>).</li>
+</ul>
+<hr />
+<h2>۴) تشخیض نشتی اجرا (Capture Diagnosis) — ۳۵۱ معاملهٔ ۲٫۰/۲٫۰</h2>
+<p>تجزیهٔ کامل ضرر: <strong>−۰٫۴۰۴R به‌ازای هر معامله</strong> (−۲۲٫۴۵ دلار) و اینکه هر بخش چقدر سهم دارد:</p>
+<table>
+<thead>
+<tr>
+<th>جزء</th>
+<th style="text-align: right;">سهم (R به‌ازای معامله)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>طرح/ترکیب برچسب</td>
+<td style="text-align: right;">−۰٫۰۶۰</td>
+</tr>
+<tr>
+<td><strong>اسلیپیج ورود</strong></td>
+<td style="text-align: right;"><strong>−۰٫۰۷۹</strong></td>
+</tr>
+<tr>
+<td><strong>اسلیپیج خروج</strong></td>
+<td style="text-align: right;"><strong>−۰٫۰۷۵</strong></td>
+</tr>
+<tr>
+<td><strong>کارمزدها</strong></td>
+<td style="text-align: right;"><strong>−۰٫۰۷۴</strong></td>
+</tr>
+<tr>
+<td>خروج زمانی (time-stop)</td>
+<td style="text-align: right;">−۰٫۰۳۷</td>
+</tr>
+<tr>
+<td><strong>نشتی ثبت PnL / بسته‌شدن متقاطع</strong></td>
+<td style="text-align: right;"><strong>−۰٫۰۷۸</strong></td>
+</tr>
+</tbody>
+</table>
+<p>یافته‌های کلیدی:
+- براکت‌ها <strong>در صرافی ثبت می‌شوند</strong> (TAKE_PROFIT_MARKET + STOP_MARKET) نه محلی — فرض قبلی ما غلط بود.
+- <strong>ورود</strong> با سفارش MARKET و ۱۵–۲۰۸ ثانیه بعد از بسته شدن کندل سیگنال پر می‌شود؛ اسلیپیج لانگ ۱۹٫۹ بیپ در برابر شورت ۷٫۴ بیپ.
+- <strong>خروج:</strong> پر شدن TP به‌طور میانگین ۳۰ بیپ پایین‌تر از قیمت تریگر است (میانه ۱۵٫۵ بیپ)؛ SL تقریباً روی سطح پر می‌شود.
+- <strong>مشکل بزرگ:</strong> چون براکت‌ها <code>closePosition=true</code> بودند و ۷ ربات روی یک اتصال مشترک بودند، براکتِ یک ربات <strong>همهٔ پوزیشن‌های آن نماد را می‌بست</strong> و همه همان PnL را ثبت می‌کردند (BIGTIME: ۷ ربات × ۱۹۰۸، هر کدام −۱٫۲۷۱).
+- برچسب دلیل خروج (CloseReason) در ۶ معامله SL-first و ۱۸ معامله timeout اشتباه بود.</p>
+<p><strong>رفع‌های رتبه‌بندی‌شده:</strong> (۱) براکت quantity-scoped + سریال‌سازی نماد (+۰٫۰۷۸R) · (۲) لگ TP به‌صورت سفارش limit سازنده روی سطح (+۰٫۰۵ تا ۰٫۰۷R و +۰٫۰۱۲R کارمزد) · (۳) کارمزد/maker (+۰٫۰۳۷R) · پاک‌سازی براکت یتیم · ورود post-only · خروج زمانی کوتاه‌تر.
+سند: <code>docs/model/capture_diagnosis.md</code>.</p>
+<hr />
+<h2>۵) رفع شمارهٔ ۱ اجرا — پیاده‌سازی‌شده با تست</h2>
+<ul>
+<li>براکت‌ها حالا با <strong>تعداد مشخص پوزیشن + <code>reduceOnly=true</code></strong> ثبت می‌شوند (نه <code>closePosition=true</code>) و شناسهٔ دو لگ برای هر پوزیشن نگه داشته می‌شود.</li>
+<li>اگر ثبت یکی از دو لگ شکست بخورد، لگ پذیرفته‌شده لغو می‌شود.</li>
+<li><code>CancelBracketAsync(symbol, positionId)</code> فقط دو لگ همان پوزیشن را لغو می‌کند (قبلاً همهٔ الگوهای نماد را می‌کشت).</li>
+<li>پس از بسته‌شدن پوزیشن توسط صرافی، <strong>لگ خواهر</strong> هم لغو می‌شود.</li>
+<li><strong><code>ConnectionSymbolGuard</code></strong>: پیش از باز کردن پوزیشن جدید، اگر روی همان (اتصال، نماد) پوزیشن بازی وجود دارد (DB + advisory lock روی نماد)، ورود رد و دلیلش ثبت می‌شود.</li>
+<li>تست‌ها: <strong>۱۰۷/۱۰۷ سبز</strong> (۱۰ تست جدید)، <code>dotnet watch</code> بیلد بدون خطا، API سالم.</li>
+<li>سند: <code>docs/model/capture_fix1.md</code>. (رفع‌های ۲ و ۳ و پاک‌سازی براکت‌های قدیمی و راستی‌آزمایی زندهٔ <code>reduceOnly</code> عمداً باقی مانده‌اند.)</li>
+</ul>
+<hr />
+<h2>۶) متا-لیبلینگ ۴h (E17-4h) — آخرین آزمون ارزان</h2>
+<ul>
+<li>احتمال‌های out-of-fold مدل اصلی ۴h (۵ فولد زمانی با purge ۱۲ کندلی): LL ۰٫۹۳۸۴، ECE ۰٫۰۱۸۸.</li>
+<li>مدل متا (باینری، هدف r_net&gt;0، ۱۲ فیچر): LL روی reuse ۰٫۶۶۰۷۲۴ در برابر پایهٔ ۰٫۶۶۰۹۱۶ (بهبود ۰٫۰۰۰۲ — یعنی هیچ)، ECE ۰٫۰۰۹.</li>
+<li><strong>حداکثر احتمال متا ۰٫۴۴۱۸</strong> در همهٔ splitها بود؛ پس قانون از پیش تعیین‌شده (مدل اصلی بگوید + متا ≥ ۰٫۵۰) <strong>هیچ معامله‌ای نمی‌گیرد</strong>. آستانه‌های ۰٫۳۵/۰٫۴۰ (غیررسمی) علامتشان بین بلوک‌ها عوض می‌شود — چیزی پایدار نیست.</li>
+<li>حکم: <strong>EXPLORATORY — META-ADDS-NOTHING</strong>؛ <code>E17_RESULT.md</code>.</li>
+</ul>
+<hr />
+<h2>۷) وضعیت الان</h2>
+<table>
+<thead>
+<tr>
+<th>مورد</th>
+<th>وضعیت</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ربات‌ها</td>
+<td>۴۰/۴۰ <strong>Paused</strong> (هیچ معامله‌ای باز نمی‌شود؛ ۹ پوزیشن باز با براکت صرافی باقی است)</td>
+</tr>
+<tr>
+<td>مدل سروشده</td>
+<td>همان باندل قبلی ۵m (BTC-only) — دست‌نخورده</td>
+</tr>
+<tr>
+<td>لجر آزمایش‌ها</td>
+<td>۲۲ رکورد (E14، E15، E15b، E16-pilot، E18-lite، E19-1h، E19-4h، E17-4h و…)</td>
+</tr>
+<tr>
+<td>تست‌ها</td>
+<td>ML: ۴۶۳ جمع‌آوری؛ بک‌اند: ۱۰۷/۱۰۷ سبز در کانتینر</td>
+</tr>
+<tr>
+<td>API / کانتینرها</td>
+<td>سالم (<code>/health/ready</code> = ۲۰۰)، بیلد watch تمیز</td>
+</tr>
+<tr>
+<td>تغییرات</td>
+<td>همه در working tree، <strong>کامیت نشده</strong> (طبق رسم پروژه)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>مستندات به‌روز:</strong> <code>docs/model/PROGRAMME_REPORT.md</code> (با بخش Round 2 و E17)، <code>docs/HANDOFF.md</code> §7، <code>docs/model/e19_datasets_manifest.md</code>، <code>capture_diagnosis.md</code>، <code>capture_fix1.md</code>، <code>accounting_leak_fix.md</code>، به‌همراه گزارش‌های آزمایش <code>E19_RESULT.md</code>، <code>E17_RESULT.md</code> و پیش‌ترها.</p>
+<hr />
+<h2>قدم‌های بعدی (اگر بخواهید ادامه دهم)</h2>
+<ol>
+<li><strong>تست دود یک‌رباتِ</strong> براکت‌های جدید روی تست‌نت (بررسی پذیرش <code>reduceOnly</code> روی حالت hedged) + پاک‌سازی براکت‌های قدیمی <code>closePosition</code> → بعد از آن اعداد واقعی ناوگان معنا پیدا می‌کنند.</li>
+<li><strong>رفع شمارهٔ ۲:</strong> لگ TP به‌صورت سفارش limit سازنده روی سطح (+۰٫۰۵ تا ۰٫۰۷R).</li>
+<li><strong>رفع شمارهٔ ۳:</strong> کارمزد maker (سفارش‌های post-only) (+۰٫۰۳۷R).</li>
+<li>پس از این‌ها، <strong>آزمون دوبارهٔ مدل</strong> روی اقتصادی که حالا هزینه‌اش ~۴ بیپ است نه ۱۴ — و فقط بعد از پاس شدن گیت، روشن‌کردن ربات‌ها.</li>
+</ol>
+</div>
+</body>
+</html>
