@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using CryptoSignal.Api.Application.DTOs.Trading;
 using CryptoSignal.Api.Application.Trading.Abstractions;
+using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.Models;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Domain.Constants;
@@ -50,6 +51,7 @@ public class BotController(
     IRepo<BotRun> runs,
     IKillSwitchGuard killSwitches,
     IBotAuditTrail audit,
+    IFleetOverviewService fleetOverviews,
     IOptions<TradingRiskOptions> risk) : BaseController
 {
     /// <summary>Bots, newest first, optionally filtered by mode, status or symbol.</summary>
@@ -149,6 +151,19 @@ public class BotController(
             .ToList();
 
         return Ok(new PagedResult<BotSummaryDto>(items, total, pageNumber, pageSize));
+    }
+
+    /// <summary>
+    /// The god's-eye fleet wall: every bot's live state, the fleet totals, the shared knowledge board
+    /// and the recent decision feed, in one read. Read-only — nothing here places an order.
+    /// </summary>
+    [HttpGet("fleet")]
+    [Permission(PermissionType.Get)]
+    public async Task<ApiResult<FleetOverviewDto>> GetFleet(
+        CancellationToken ct,
+        [FromQuery] OperatingMode? operatingMode = null)
+    {
+        return Ok(await fleetOverviews.BuildAsync(operatingMode, ct));
     }
 
     /// <summary>One bot with its current lease, open positions and realised P&amp;L.</summary>

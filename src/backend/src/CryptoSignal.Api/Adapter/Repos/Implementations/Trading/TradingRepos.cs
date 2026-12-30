@@ -41,6 +41,9 @@ public sealed class ExchangeOrderRepo(CryptoSignalDbContext ctx) : Repo<Exchange
 /// <summary>Scanner proposals; see <see cref="ScannerSignal"/> and the market scanner.</summary>
 public sealed class ScannerSignalRepo(CryptoSignalDbContext ctx) : Repo<ScannerSignal>(ctx);
 
+/// <summary>Per-bot claims on scanner proposals; see <see cref="ScannerSignalClaim"/>.</summary>
+public sealed class ScannerSignalClaimRepo(CryptoSignalDbContext ctx) : Repo<ScannerSignalClaim>(ctx);
+
 /// <inheritdoc cref="TradingBotRepo"/>
 public sealed class OrderFillRepo(CryptoSignalDbContext ctx) : Repo<OrderFill>(ctx);
 

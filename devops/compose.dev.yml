@@ -74,14 +74,26 @@ services:
       DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER: "1"
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
       DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: "true"
+      # NuGet's online vulnerability audit turns advisory-database drift into NU1903 warnings, and
+      # TreatWarningsAsErrors turns those into a failed build of a dev stack that has nothing to do
+      # with the change being compiled. The dev restore keeps the audit off so `dotnet watch` stays
+      # about code, not about advisories published since the image was built.
+      NuGetAudit: "false"
       # Bybit is a futures demo venue; allow leverage only in the local demo stack.
       Trading__Risk__SpotOnly: "false"
       Trading__Risk__MaxLeverage: "5"
       Trading__Risk__AllowShorting: "true"
       # External exchange traffic must use the host V2Ray tunnel. Internal services remain direct
       # through NO_PROXY above (db and signal-ml must never be sent through the public proxy).
-      Exchange__BinanceTestnet__ProxyUrl: http://host.docker.internal:10809
-      Exchange__BinanceFuturesTestnet__ProxyUrl: http://host.docker.internal:10809
+      #
+      # EXCEPT the Binance testnet venues: they are reachable directly from this host (measured
+      # 2026-12-02: 50/50 direct against testnet.binancefuture.com, klines and tickers, including 40
+      # parallel), while the relay cuts TLS handshakes in multi-second bursts that fault the bot —
+      # three times in 26 minutes on 2026-12-02 alone. An empty ProxyUrl makes the venue client use
+      # `UseProxy = false` (Program.cs AddVenueClient), so the demo talks to the venue with nothing in
+      # between. Mainnet and the other venues stay behind the relay: they are not reachable directly.
+      Exchange__BinanceTestnet__ProxyUrl: ""
+      Exchange__BinanceFuturesTestnet__ProxyUrl: ""
       Exchange__BinanceMainnet__ProxyUrl: http://host.docker.internal:10809
       Exchange__Bitunix__ProxyUrl: http://host.docker.internal:10809
       Exchange__Bybit__ProxyUrl: http://host.docker.internal:10809

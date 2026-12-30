@@ -25,6 +25,17 @@ public sealed class TradingOptions
     /// <summary>Bots evaluated per cycle. Bounds the work one slow cycle can queue up.</summary>
     public int MaxBotsPerCycle { get; init; } = 20;
 
+    /// <summary>
+    /// How many of the due bots may tick at the same time inside one cycle.
+    /// </summary>
+    /// <remarks>
+    /// One is the original sequential loop. A fleet sets it higher so that a single slow venue call does
+    /// not queue every other bot behind it; the ceiling is what keeps a fleet tick from turning into a
+    /// burst the venue would rate-limit. Mutual exclusion is per bot (the executor's advisory lock), so
+    /// parallelism here cannot double-trade one bot.
+    /// </remarks>
+    public int MaxParallelTicks { get; init; } = 1;
+
     /// <summary>Closed candles requested per evaluation. Must satisfy the engine's minimum window.</summary>
     public int CandleWindowSize { get; init; } = 300;
 

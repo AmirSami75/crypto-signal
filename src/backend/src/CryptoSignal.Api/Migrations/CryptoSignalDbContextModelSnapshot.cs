@@ -1159,6 +1159,62 @@ namespace CryptoSignal.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CryptoSignal.Api.Domain.Models.Trading.ScannerSignalClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("ScannerSignalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UserCreatedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserCreatedName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserLastUpdateName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserLastUpdatedId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BotId", "ClaimedAt")
+                        .HasDatabaseName("IX_ScannerSignalClaims_Bot_ClaimedAt");
+
+                    b.HasIndex("ScannerSignalId", "BotId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ScannerSignalClaims_Signal_Bot");
+
+                    b.ToTable("ScannerSignalClaims", (string)null);
+                });
+
             modelBuilder.Entity("CryptoSignal.Api.Domain.Models.Trading.StrategyDecision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2024,6 +2080,21 @@ namespace CryptoSignal.Api.Migrations
                     b.HasOne("CryptoSignal.Api.Domain.Models.Trading.OrderIntent", null)
                         .WithMany()
                         .HasForeignKey("OrderIntentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoSignal.Api.Domain.Models.Trading.ScannerSignalClaim", b =>
+                {
+                    b.HasOne("CryptoSignal.Api.Domain.Models.Trading.TradingBot", null)
+                        .WithMany()
+                        .HasForeignKey("BotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoSignal.Api.Domain.Models.Trading.ScannerSignal", null)
+                        .WithMany()
+                        .HasForeignKey("ScannerSignalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

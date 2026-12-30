@@ -74,23 +74,31 @@ public sealed class RiskEngine(
 
         void Deny(RiskCheck check, string reason) => failures.Add((check, reason));
 
+        // Every order must be well-formed, attributable, and clear of the kill switches.
         CheckModeAndStrategy(snapshot, Deny);
-        CheckModelVersion(snapshot, Deny);
         CheckSignalProvenance(snapshot, context, Deny);
         CheckSignalNotAlreadyActedOn(snapshot, Deny);
-        CheckDataFreshness(snapshot, Deny);
-        CheckLeverage(snapshot, Deny);
-        CheckMarket(snapshot, Deny);
         CheckOrderParameters(snapshot, Deny);
-        CheckNotional(snapshot, Deny);
-        CheckExposure(snapshot, Deny);
-        CheckLossAndDrawdown(snapshot, Deny);
-        CheckFrequency(snapshot, Deny);
-        CheckBalance(snapshot, Deny);
-        CheckConnectivity(snapshot, Deny);
         CheckKillSwitches(snapshot, Deny);
         CheckHumanApproval(snapshot, Deny);
-        CheckModelOutputUsable(snapshot, Deny);
+
+        // The rest limit how much risk may be taken on. A close takes risk off, so a spent daily loss, an
+        // order quota or a stale feed must never be the reason a losing position stays open.
+        if (!snapshot.ReducesExposure)
+        {
+            CheckModelVersion(snapshot, Deny);
+            CheckDataFreshness(snapshot, Deny);
+            CheckLeverage(snapshot, Deny);
+            CheckMarket(snapshot, Deny);
+            CheckNotional(snapshot, Deny);
+            CheckExposure(snapshot, Deny);
+            CheckFleetExposure(snapshot, Deny);
+            CheckLossAndDrawdown(snapshot, Deny);
+            CheckFrequency(snapshot, Deny);
+            CheckBalance(snapshot, Deny);
+            CheckConnectivity(snapshot, Deny);
+            CheckModelOutputUsable(snapshot, Deny);
+        }
 
         var failed = failures.Select(f => f.Check).Distinct().OrderBy(c => (int)c).ToArray();
         var detail = failures.Count == 0
@@ -141,6 +149,13 @@ public sealed class RiskEngine(
                         && p.ClosedAt >= dayStart)
             .SumAsync(p => (decimal?)p.RealizedPnl, cancellationToken) ?? 0m;
 
+        var closedPnl = await positions.TableNoTracking
+            .Where(p => p.BotId == bot.Id && p.OperatingMode == bot.OperatingMode && p.ClosedAt != null)
+            .OrderBy(p => p.ClosedAt)
+            .Select(p => p.RealizedPnl)
+            .ToListAsync(cancellationToken);
+        var openUnrealized = openPositions.Sum(p => p.UnrealizedPnl ?? 0m);
+
         // Orders "today" counts intents that actually reached a venue. A risk-denied intent consumed no
         // quota — counting it would let a run of denials starve the bot of its own daily allowance.
         var ordersToday = await intents.TableNoTracking
@@ -158,6 +173,22 @@ public sealed class RiskEngine(
                      && i.OperatingMode == bot.OperatingMode
                      && i.Status == OrderIntentStatus.Ambiguous,
                 cancellationToken);
+
+        // Fleet exposure: the same operating mode across every bot. Per-bot limits cannot see a fleet
+        // of forty; these numbers are what the fleet ceilings compare. Read in this one snapshot like
+        // every other fact, so a fill landing mid-evaluation cannot be seen by one check and missed by
+        // another.
+        var fleetOpen = await positions.TableNoTracking
+            .Where(p => p.OperatingMode == bot.OperatingMode && p.Status == PositionStatus.Open)
+            .GroupBy(p => p.Symbol)
+            .Select(g => new { Symbol = g.Key, Count = g.Count(), Notional = g.Sum(p => p.EntryNotional), Unrealized = g.Sum(p => p.UnrealizedPnl ?? 0m) })
+            .ToListAsync(cancellationToken);
+
+        var fleetRealizedToday = await positions.TableNoTracking
+            .Where(p => p.OperatingMode == bot.OperatingMode
+                        && p.ClosedAt != null
+                        && p.ClosedAt >= dayStart)
+            .SumAsync(p => (decimal?)p.RealizedPnl, cancellationToken) ?? 0m;
 
         var alreadyActedOn = await intents.TableNoTracking
             .AnyAsync(
@@ -264,8 +295,17 @@ public sealed class RiskEngine(
                 string.Equals(p.Symbol, bot.Symbol, StringComparison.OrdinalIgnoreCase)),
             OrdersToday = ordersToday,
             RealizedPnlToday = realizedToday,
-            OpenUnrealizedPnl = openPositions.Sum(p => p.UnrealizedPnl ?? 0m),
+            OpenUnrealizedPnl = openUnrealized,
+            CurrentDrawdown = PositionAccounting.CurrentDrawdown(closedPnl, openUnrealized),
             AvailableQuoteBalance = balance,
+
+            FleetOpenPositionCount = fleetOpen.Sum(x => x.Count),
+            FleetOpenPositionNotional = fleetOpen.Sum(x => x.Notional),
+            FleetSymbolPositionCount = fleetOpen
+                .Where(x => string.Equals(x.Symbol, tradeSymbol, StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count),
+            FleetRealizedPnlToday = fleetRealizedToday,
+            FleetOpenUnrealizedPnl = fleetOpen.Sum(x => x.Unrealized),
 
             ConsecutiveFailures = consecutiveFailures,
             UnresolvedAmbiguousIntents = ambiguous,
@@ -293,6 +333,11 @@ public sealed class RiskEngine(
             BotMaxDrawdown = bot.MaxDrawdown,
             BotMaxSlippageBps = bot.MaxSlippageBps,
             BotMinimumConfidence = bot.MinimumConfidence,
+
+            FleetMaxOpenPositions = limits.FleetMaxOpenPositions,
+            FleetMaxOpenNotional = limits.FleetMaxOpenNotional,
+            FleetMaxSymbolPositions = limits.FleetMaxSymbolPositions,
+            FleetMaxDailyLoss = limits.FleetMaxDailyLoss,
         };
     }
 
@@ -318,7 +363,7 @@ public sealed class RiskEngine(
     {
         const RiskCheck check = RiskCheck.ModeAndStrategyEnabled;
 
-        if (s.BotStatus != BotStatus.Active)
+        if (!s.ReducesExposure && s.BotStatus != BotStatus.Active)
             deny(check, $"the bot is {s.BotStatus}, and only Active bots may place orders");
 
         if (!s.ModeEnabled)
@@ -381,7 +426,8 @@ public sealed class RiskEngine(
 
         // The candle must be closed. Acting on an in-progress candle means the features were computed
         // from a bar that has not finished moving, which is look-ahead by another name.
-        if (s.IntervalSeconds > 0
+        if (!s.ReducesExposure
+            && s.IntervalSeconds > 0
             && s.DecisionCandleOpenTime.AddSeconds(s.IntervalSeconds) > s.TakenAt)
         {
             deny(check,
@@ -449,7 +495,7 @@ public sealed class RiskEngine(
 
         // Spot cannot sell what it does not hold. This is arithmetic, not appetite, so it denies before
         // any preference about shorting is consulted.
-        if (s.Direction == TradeDirection.Short)
+        if (s.Direction == TradeDirection.Short && !s.ReducesExposure)
         {
             if (s.SpotOnly)
                 deny(check, "the platform is configured spot-only and a spot account cannot short");
@@ -481,7 +527,7 @@ public sealed class RiskEngine(
                     deny(check, $"{s.Venue} does not accept market orders for {s.Symbol}");
                 if (s.LimitPrice is not null)
                     deny(check, "a market order must not carry a limit price");
-                if (s.BotMaxSlippageBps <= 0)
+                if (!s.ReducesExposure && s.BotMaxSlippageBps <= 0)
                     deny(check, "a market order requires a non-zero slippage tolerance on the bot");
                 break;
 
@@ -537,11 +583,6 @@ public sealed class RiskEngine(
     {
         const RiskCheck check = RiskCheck.ExposureWithinLimits;
 
-        // A closing order cannot add exposure. Counting it against the concurrent-position limit denied
-        // every exit as soon as a bot was at its own cap — the position could open but never come back.
-        if (s.ReducesExposure)
-            return;
-
         if (s.EffectiveMaxConcurrentPositions <= 0)
             deny(check, "no concurrent-position limit is configured; an unset limit denies");
         else if (s.OpenPositionCount >= s.EffectiveMaxConcurrentPositions)
@@ -556,6 +597,45 @@ public sealed class RiskEngine(
         else if (projected > s.EffectiveMaxPositionNotional)
             deny(check,
                 $"resulting exposure {projected} exceeds the ceiling {s.EffectiveMaxPositionNotional}");
+    }
+
+    /// <summary>
+    /// The fleet's own ceilings: aggregate open positions, aggregate notional, per-market concentration
+    /// and fleet-wide daily loss. Per-bot checks pass a fleet of forty bots through one full-size
+    /// position each; this is the check that sees the whole book.
+    /// </summary>
+    private static void CheckFleetExposure(RiskSnapshot s, Action<RiskCheck, string> deny)
+    {
+        const RiskCheck check = RiskCheck.FleetExposureWithinLimits;
+
+        if (s.FleetMaxOpenPositions <= 0)
+            deny(check, "no fleet position ceiling is configured; an unset limit denies");
+        else if (s.FleetOpenPositionCount >= s.FleetMaxOpenPositions)
+            deny(check,
+                $"the fleet already holds {s.FleetOpenPositionCount} position(s), at the limit of " +
+                $"{s.FleetMaxOpenPositions}");
+
+        var projected = s.FleetOpenPositionNotional + s.EstimatedNotional;
+
+        if (s.FleetMaxOpenNotional <= 0)
+            deny(check, "no fleet notional ceiling is configured; an unset limit denies");
+        else if (projected > s.FleetMaxOpenNotional)
+            deny(check,
+                $"fleet notional would reach {projected}, above the ceiling {s.FleetMaxOpenNotional}");
+
+        if (s.FleetMaxSymbolPositions <= 0)
+            deny(check, "no per-market fleet ceiling is configured; an unset limit denies");
+        else if (s.FleetSymbolPositionCount >= s.FleetMaxSymbolPositions)
+            deny(check,
+                $"{s.FleetSymbolPositionCount} fleet bot(s) already hold {s.Symbol}, at the limit of " +
+                $"{s.FleetMaxSymbolPositions}");
+
+        if (s.FleetMaxDailyLoss <= 0)
+            deny(check, "no fleet daily-loss limit is configured; an unset limit denies");
+        else if (-(s.FleetRealizedPnlToday + s.FleetOpenUnrealizedPnl) >= s.FleetMaxDailyLoss)
+            deny(check,
+                $"the fleet has lost {-(s.FleetRealizedPnlToday + s.FleetOpenUnrealizedPnl)} today, " +
+                $"open positions included, at the limit {s.FleetMaxDailyLoss}");
     }
 
     private static void CheckLossAndDrawdown(RiskSnapshot s, Action<RiskCheck, string> deny)
@@ -578,6 +658,8 @@ public sealed class RiskEngine(
 
         if (s.BotMaxDrawdown <= 0)
             deny(check, "the bot has no drawdown limit configured; an unset limit denies");
+        else if (s.CurrentDrawdown >= s.BotMaxDrawdown)
+            deny(check, $"the drawdown from peak equity {s.CurrentDrawdown} has reached the limit {s.BotMaxDrawdown}");
     }
 
     private static void CheckFrequency(RiskSnapshot s, Action<RiskCheck, string> deny)
@@ -604,8 +686,8 @@ public sealed class RiskEngine(
 
         // An order that *opens* a position reserves margin on both sides: on a futures venue a short spends
         // quote margin exactly like a long, and treating it as free let an account with 0 USDT ship orders
-        // the venue then refused. A closing order reserves nothing and is not checked here.
-        if (!s.ReducesExposure && available < s.EstimatedMargin)
+        // the venue then refused.
+        if (available < s.EstimatedMargin)
             deny(check, $"available balance {available} is below the required margin {s.EstimatedMargin}");
     }
 

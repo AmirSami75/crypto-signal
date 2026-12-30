@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace CryptoSignal.Api.Domain.Enums.Trading;
 
 /// <summary>
-/// Why a position ended. The first five mirror the engine's reason-code vocabulary; the last three are
+/// Why a position ended. The first five mirror the engine's reason-code vocabulary; the rest are
 /// the orchestrator's own, because the engine cannot know about them.
 /// </summary>
 public enum PositionCloseReason
@@ -21,4 +21,7 @@ public enum PositionCloseReason
 
     /// <summary>Closed because the bot faulted.</summary>
     [Display(Name = "Bot faulted")] BotFaulted = 7,
+
+    /// <summary>Closed because the venue would not hold its protective bracket.</summary>
+    [Display(Name = "Unprotected position")] Unprotected = 8,
 }

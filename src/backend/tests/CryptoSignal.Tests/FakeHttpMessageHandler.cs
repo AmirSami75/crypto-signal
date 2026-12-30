@@ -16,6 +16,10 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
     private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _responses = new(
         StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Method + path -> queued responses consumed one per request, then falling back to <see cref="_responses"/>.</summary>
+    private readonly Dictionary<string, Queue<(HttpStatusCode Status, string Body)>> _responseSequences = new(
+        StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<HttpRequestMessage> Requests
     {
         get
@@ -34,6 +38,16 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
     /// (POST /fapi/v1/order vs the GET reconcile of the same order).</summary>
     public void Respond(string method, string path, HttpStatusCode status, string body) =>
         _responses[$"{method.ToUpperInvariant()} {path}"] = (status, body);
+
+    /// <summary>Script a sequence for one method+path; each request dequeues the next response.</summary>
+    public void RespondSequence(
+        string method, string path, params (HttpStatusCode Status, string Body)[] responses)
+    {
+        lock (_gate)
+        {
+            _responseSequences[$"{method.ToUpperInvariant()} {path}"] = new Queue<(HttpStatusCode, string)>(responses);
+        }
+    }
 
     /// <summary>Make the next/the only send throw, to simulate transport timeouts/connection failures.</summary>
     public void Throw(Exception exception) => _throw = exception;
@@ -54,16 +68,27 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
 
         var path = request.RequestUri!.AbsolutePath;
         var methodKey = $"{request.Method.Method.ToUpperInvariant()} {path}";
-        var (status, body) = _responses.TryGetValue(methodKey, out var scriptedByMethod)
-            ? scriptedByMethod
-            : _responses.TryGetValue(path, out var r)
-                ? r
-                : (HttpStatusCode.NotFound, "{\"code\":-1,\"msg\":\"no scripted response\"}");
+        var (status, body) = Dequeue(methodKey)
+            ?? (_responses.TryGetValue(methodKey, out var scriptedByMethod)
+                ? scriptedByMethod
+                : _responses.TryGetValue(path, out var r)
+                    ? r
+                    : (HttpStatusCode.NotFound, "{\"code\":-1,\"msg\":\"no scripted response\"}"));
 
         var response = new HttpResponseMessage(status)
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
         return Task.FromResult(response);
+    }
+
+    private (HttpStatusCode Status, string Body)? Dequeue(string methodKey)
+    {
+        lock (_gate)
+        {
+            return _responseSequences.TryGetValue(methodKey, out var queue) && queue.Count > 0
+                ? queue.Dequeue()
+                : null;
+        }
     }
 }

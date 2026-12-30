@@ -16,16 +16,27 @@ namespace CryptoSignal.Api.Application.Trading.Abstractions;
 /// </remarks>
 public interface IProtectiveOrderBroker
 {
-    /// <summary>Places the pair of closing orders. Best-effort: a failure leaves candle exits in charge.</summary>
+    /// <summary>Places the pair of closing orders. When <c>Placed</c> is false nothing protects the position.</summary>
     Task<ProtectiveBracket> PlaceBracketAsync(
         ProtectiveBracketRequest request,
         VenueCredentials? credentials = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>The venue's own position, or null when it is flat.</summary>
+    /// <summary>The venue's own position, with zero quantity when flat. Null means it could not be read.</summary>
     Task<VenuePosition?> GetPositionAsync(
         string symbol,
         TradeDirection direction,
+        VenueCredentials? credentials = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether both of this position's legs rest at the venue for <paramref name="quantity"/>. Null means the
+    /// venue could not be read, which is not evidence that the position is naked.
+    /// </summary>
+    Task<bool?> IsBracketRestingAsync(
+        string symbol,
+        Guid positionId,
+        decimal quantity,
         VenueCredentials? credentials = null,
         CancellationToken cancellationToken = default);
 
@@ -40,9 +51,13 @@ public interface IProtectiveOrderBroker
         VenueCredentials? credentials = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Cancels every resting order on the symbol — used before a timeout close.</summary>
+    /// <summary>
+    /// Cancels this position's two bracket legs by id, matched through the clientAlgoId derived from
+    /// <paramref name="positionId"/>. Never cancels another bot's resting orders on the same symbol.
+    /// </summary>
     Task CancelBracketAsync(
         string symbol,
+        Guid positionId,
         VenueCredentials? credentials = null,
         CancellationToken cancellationToken = default);
 }

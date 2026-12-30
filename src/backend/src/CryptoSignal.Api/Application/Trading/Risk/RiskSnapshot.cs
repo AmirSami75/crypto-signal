@@ -105,7 +105,30 @@ public sealed record RiskSnapshot
     public int OrdersToday { get; init; }
     public decimal RealizedPnlToday { get; init; }
     public decimal OpenUnrealizedPnl { get; init; }
+
+    /// <summary>How far the bot's equity stands below its best, in quote terms, over its whole history.</summary>
+    public decimal CurrentDrawdown { get; init; }
+
     public decimal? AvailableQuoteBalance { get; init; }
+
+    #endregion
+
+    #region Fleet, as of TakenAt (every bot in the same operating mode)
+
+    /// <summary>Open positions held by the whole fleet, including this bot's own.</summary>
+    public int FleetOpenPositionCount { get; init; }
+
+    /// <summary>Gross entry notional held by the whole fleet.</summary>
+    public decimal FleetOpenPositionNotional { get; init; }
+
+    /// <summary>How many fleet bots already hold the market this order is for.</summary>
+    public int FleetSymbolPositionCount { get; init; }
+
+    /// <summary>Fleet-wide realised P&amp;L for the UTC day, across every bot in the mode.</summary>
+    public decimal FleetRealizedPnlToday { get; init; }
+
+    /// <summary>Fleet-wide paper P&amp;L of open positions, as of each position's last mark.</summary>
+    public decimal FleetOpenUnrealizedPnl { get; init; }
 
     #endregion
 
@@ -141,6 +164,12 @@ public sealed record RiskSnapshot
     public decimal BotMaxDrawdown { get; init; }
     public int BotMaxSlippageBps { get; init; }
     public double BotMinimumConfidence { get; init; }
+
+    // Fleet ceilings, as configured. They are not resolved against the bot: they bound the whole book.
+    public int FleetMaxOpenPositions { get; init; }
+    public decimal FleetMaxOpenNotional { get; init; }
+    public int FleetMaxSymbolPositions { get; init; }
+    public decimal FleetMaxDailyLoss { get; init; }
 
     #endregion
 }

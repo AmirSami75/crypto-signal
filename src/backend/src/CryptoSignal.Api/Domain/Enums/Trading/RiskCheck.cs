@@ -71,4 +71,11 @@ public enum RiskCheck
     /// extrapolated expected value is sizing on an artefact, so it denies like any other check.
     /// </summary>
     [Display(Name = "Barrier within fitted range")] BarrierWithinFittedRange = 16,
+
+    /// <summary>
+    /// Not one of the policy's per-bot checks: the fleet's own ceilings — aggregate open positions,
+    /// aggregate notional, per-market concentration and fleet daily loss — stop forty independently
+    /// limited bots from becoming one oversized book.
+    /// </summary>
+    [Display(Name = "Fleet exposure within limits")] FleetExposureWithinLimits = 17,
 }
