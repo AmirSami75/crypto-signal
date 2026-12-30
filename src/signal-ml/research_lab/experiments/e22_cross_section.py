@@ -25,6 +25,8 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from crypto_signal.portfolio.model import features
+
 HOLD, TOP_N, MIN_AGE, REFIT, QUANTILE = 7, 100, 60, 90, 0.2
 MIN_NAMES, MIN_TRAIN_DAYS = 20, 180
 COST = 7e-4
@@ -67,34 +69,6 @@ def universe(w: Wide) -> pd.DataFrame:
     liquid = w["quote_volume"].rolling(30, min_periods=30).median()
     liquid = liquid.where(w["close"].notna() & (w["close"].notna().cumsum() >= MIN_AGE))
     return liquid.rank(axis=1, ascending=False) <= TOP_N
-
-
-def features(w: Wide) -> Wide:
-    """Everything here is known at the close of the row's own day."""
-    close, volume = w["close"], w["quote_volume"]
-    ret = np.log(close).diff()
-    vol = ret.rolling(30, min_periods=20).std()
-    btc = ret["BTCUSDT"]
-    beta = ret.rolling(60, min_periods=30).cov(btc).div(btc.rolling(60, min_periods=30).var(), axis=0)
-    residual = ret.sub(beta.shift(1).mul(btc, axis=0))
-    out = {f"mom_{k}": np.log(close).diff(k) / vol for k in (1, 3, 7, 14, 28, 60)}
-    out |= {f"resmom_{k}": residual.rolling(k).sum() / vol for k in (7, 28)}
-    out |= {
-        "vol_30": vol,
-        "vol_ratio": ret.rolling(7).std() / vol,
-        "beta": beta,
-        "skew_30": ret.rolling(30, min_periods=20).skew(),
-        "max_30": ret.rolling(30, min_periods=20).max(),
-        "from_high_60": close / w["high"].rolling(60, min_periods=30).max(),
-        "range_7": np.log(w["high"] / w["low"]).rolling(7).mean(),
-        "size": volume.rolling(30, min_periods=20).median(),
-        "volume_trend": volume.rolling(7).mean() / volume.rolling(60, min_periods=30).mean(),
-        "illiquidity": (ret.abs() / volume).rolling(30, min_periods=20).mean(),
-        "funding_3": w["funding"].rolling(3, min_periods=1).mean(),
-        "funding_30": w["funding"].rolling(30, min_periods=10).mean(),
-    }
-    member = universe(w)
-    return {k: v.where(member).rank(axis=1, pct=True) - 0.5 for k, v in out.items()}  # compared within the day only
 
 
 def daily_returns(w: Wide) -> pd.DataFrame:

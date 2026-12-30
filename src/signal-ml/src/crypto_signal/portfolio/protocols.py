@@ -1,0 +1,45 @@
+"""Which DefiLlama fee page belongs to which Binance coin.
+
+Matched on Binance's own coin name, then read by hand: a shared ticker is not enough (Chainbase is not Base, the
+game Portal is not Wormhole's Portal bridge, MarsCoin is not Mars Protocol). A coin left out has no fundamentals.
+"""
+
+FEE_PAGE = {
+    "1INCH": "1inch", "2Z": "doublezero", "AAVE": "aave", "ADA": "cardano", "AERO": "aero-protocol",
+    "ALGO": "algorand", "ANKR": "ankr", "APE": "apechain", "API3": "api3", "APT": "aptos", "AR": "arweave",
+    "ARB": "arbitrum", "ASTER": "astherus", "ASTR": "astar", "AVAX": "avalanche", "AVNT": "veranta",
+    "AXL": "axelar-network", "AXS": "axie-infinity", "BAL": "balancer", "BANANA": "banana-gun",
+    "BANK": "lorenzo-protocol", "BARD": "lombard-finance", "BCH": "bitcoincash", "BEAMX": "beam",
+    "BERA": "berachain", "BLUR": "blur", "BNB": "bsc", "BNT": "bancor", "BONK": "bonkfun", "BTC": "bitcoin",
+    "C98": "coin98-protocol", "CAKE": "pancakeswap", "CELO": "celo", "CETUS": "cetus", "CFG": "centrifuge",
+    "CHZ": "chiliz", "COMP": "compound-finance", "COTI": "coti", "COW": "cowswap", "CRV": "curve-finance",
+    "CVX": "convex-finance", "DASH": "dash", "DODO": "dodo", "DOGE": "doge", "DOLO": "dolomite",
+    "DOT": "polkadot", "DYDX": "dydx", "EDEN": "openeden", "EGLD": "multiversx", "EIGEN": "eigencloud",
+    "ENA": "ethena", "ENS": "ens", "ERA": "caldera", "ETC": "ethereumclassic", "ETH": "ethereum",
+    "ETHFI": "ether-fi", "EUL": "euler", "F": "synfutures", "FF": "falcon-finance", "FIL": "filecoin",
+    "FLOW": "flow", "FRAX": "frax-finance", "FTM": "fantom", "GENIUS": "genius-terminal", "GMX": "gmx",
+    "GPS": "goplus-security", "GRAM": "ton", "GRT": "the-graph", "HAEDAL": "haedal", "HBAR": "hedera",
+    "HEMI": "hemi", "HOLO": "holoworld-ai", "HOME": "defi-app", "HUMA": "huma", "HYPE": "hyperliquid",
+    "HYPER": "hyperlane", "ILV": "illuvium", "IMX": "immutable-zkevm", "INJ": "injective", "IOTX": "iotex",
+    "JOE": "trader-joe", "JST": "justlend", "JTO": "jito", "JUP": "jupiter", "KAIA": "kaia", "KAITO": "kaito",
+    "KAT": "katana", "KERNEL": "kelp-dao", "KMNO": "kamino-finance", "KNC": "kyberswap", "KSM": "kusama",
+    "LAYER": "solayer", "LDO": "lido", "LINEA": "linea", "LINK": "chainlink", "LISTA": "lista-dao",
+    "LPT": "livepeer", "LQTY": "liquity", "LRC": "loopring", "LSK": "lisk", "LTC": "litecoin", "MANTA": "manta",
+    "MANTRA": "mantra", "MATIC": "polygon", "MAV": "maverick-protocol", "MET": "meteora", "METIS": "metis",
+    "MKR": "maker", "MMT": "momentum", "MON": "monad", "MORPHO": "morpho", "MOVE": "movement",
+    "NEAR": "near-protocol", "OGN": "origin-defi", "ONDO": "ondo-finance", "ONE": "harmony",
+    "OP": "optimism-foundation", "OPEN": "openledger", "OPN": "opinion", "ORCA": "orca", "PENDLE": "pendle",
+    "PERP": "perpetual-protocol", "PLUME": "plume-mainnet", "POL": "polygon", "PREDICT": "predict-fun",
+    "PROVE": "succinct", "PUMP": "pump", "PYTH": "pyth", "RAY": "raydium", "RED": "redstone",
+    "RENDER": "render-network-bme", "RESOLV": "resolv", "REZ": "renzo", "RONIN": "ronin", "RPL": "rocket-pool",
+    "RSR": "reserve-protocol", "RUNE": "thorchain", "S": "sonic", "SCR": "scroll", "SEI": "sei", "SKL": "skale",
+    "SKY": "maker", "SNX": "synthetix", "SOL": "solana", "SOLV": "solv-protocol", "SOMI": "somnia",
+    "SOPH": "sophon", "SPELL": "abracadabra", "SPK": "spark", "SSV": "ssv-network", "STO": "stakestone",
+    "STRK": "starknet", "STX": "stacks", "SUI": "sui", "SUN": "sun", "SUSHI": "sushi", "SXT": "space-and-time",
+    "SYN": "synapse", "SYRUP": "maple-finance", "T": "threshold-network", "THE": "thena", "TIA": "celestia",
+    "TON": "ton", "TREE": "treehouse-protocol", "TRX": "tron", "TWT": "trust-wallet", "UNI": "uniswap",
+    "USUAL": "usual", "VANA": "vana", "VIRTUAL": "virtuals-protocol", "W": "portal", "WAL": "walrus-protocol",
+    "WLD": "world-chain", "WLFI": "world-liberty-financial", "WOO": "woofi", "XPL": "plasma", "XTZ": "tezos",
+    "XVS": "venus-finance", "YB": "yield-basis", "YFI": "yearn", "ZEC": "zcash", "ZIL": "zilliqa",
+    "ZRO": "layerzero",
+}
