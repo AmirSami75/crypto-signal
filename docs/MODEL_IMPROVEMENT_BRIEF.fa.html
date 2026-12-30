@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>گزارش تشخیص و برنامهٔ ارتقای مدل — ناوگان کریپتو سیگنال</title>
+<style>
+  @font-face { font-family:'Vazirmatn'; src:url('../src/frontend/public/fonts/vazirmatn-arabic-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Vazirmatn'; src:url('../src/frontend/public/fonts/vazirmatn-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'JetBrains Mono'; src:url('../src/frontend/public/fonts/jbmono.woff2') format('woff2'); font-weight:100 800; font-display:swap; }
+  :root { --bg:#05090a; --panel:#071314; --line:#163833; --line-soft:#0e2724; --ink:#eef2e4; --muted:#a3b8af; --dim:#7d968d; --mint:#3ff3a4; --gold:#f5c84a; --coral:#ff5260; --teal:#3bdfd0; }
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(1100px 520px at 72% -10%, rgb(63 243 164 / .08), transparent 60%), radial-gradient(800px 420px at 8% 108%, rgb(59 223 208 / .05), transparent 55%), var(--bg); background-attachment: fixed; color:var(--ink); font-family:'Vazirmatn', Tahoma, sans-serif; font-size:15.5px; line-height:1.95; }
+  .page { max-width: 1020px; margin: 0 auto; padding: 28px 22px 64px; }
+  header.hero { border:1px solid var(--line); background:linear-gradient(180deg, rgb(10 27 25/.95), rgb(6 17 18/.95)); padding:26px 26px 20px; position:relative; margin-bottom:22px; }
+  header.hero::before, header.hero::after { content:''; position:absolute; width:9px; height:9px; border:0 solid rgb(63 243 164/.55); }
+  header.hero::before { top:-1px; right:-1px; border-top-width:1px; border-right-width:1px; }
+  header.hero::after { bottom:-1px; left:-1px; border-bottom-width:1px; border-left-width:1px; }
+  .kicker { font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:.16em; color:var(--mint); margin:0 0 8px; }
+  h1 { margin:0 0 10px; font-size:clamp(1.5rem, 3.2vw, 2.15rem); line-height:1.5; font-weight:800; text-wrap:balance; }
+  .meta { color:var(--dim); font-size:12.5px; margin:0; }
+  h2 { margin:38px 0 12px; font-size:1.25rem; border-bottom:1px solid var(--line); padding-bottom:8px; color:var(--ink); }
+  h2::before { content:'• '; color:var(--mint); }
+  h3 { margin:26px 0 8px; font-size:1.02rem; color:var(--muted); }
+  p { margin:10px 0; color:#d8e2d6; }
+  strong { color:#fff; }
+  a { color:var(--teal); }
+  hr { border:0; border-top:1px dashed var(--line-soft); margin:30px 0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 18px; font-size:13px; display:block; overflow-x:auto; background:rgb(7 19 20/.55); }
+  thead th { background:rgb(10 27 25/.9); color:var(--mint); font-weight:600; }
+  th, td { border:1px solid var(--line-soft); padding:7px 10px; text-align:right; vertical-align:top; line-height:1.8; }
+  tbody tr:nth-child(even) { background:rgb(255 255 255/.015); }
+  td:first-child { color:var(--dim); white-space:nowrap; }
+  code { font-family:'JetBrains Mono', 'Vazirmatn', monospace; font-size:.86em; background:rgb(63 243 164/.07); border:1px solid rgb(63 243 164/.14); padding:1px 5px; border-radius:2px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
+  ol, ul { padding-right: 1.3rem; }
+  li { margin:6px 0; }
+  ol li::marker { color:var(--gold); font-family:'JetBrains Mono', monospace; }
+  blockquote { margin:14px 0; padding:10px 14px; border-right:3px solid var(--gold); background:rgb(245 200 74/.05); color:#e9e6cf; }
+  footer.doc { margin-top:48px; border-top:1px solid var(--line); padding-top:14px; color:var(--dim); font-size:11.5px; font-family:'JetBrains Mono', monospace; letter-spacing:.06em; }
+  @media print { body { background:#fff; color:#111; } .page { max-width:none; padding:0; } header.hero, table { background:#fff; } th, td { border-color:#bbb; } p { color:#222; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <p class="kicker">CRYPTOSIGNAL // MODEL BRIEF · 2026-12-27</p>
+    <h1>گزارش تشخیص و برنامهٔ ارتقای مدل هوش مصنوعی ناوگان کریپتو سیگنال</h1>
+    <p class="meta">پیش از اجرا · بدون اعمال تغییر در کد، مدل یا تنظیمات ربات‌ها · مبتنی بر دادهٔ زندهٔ ۲۷ دسامبر ۲۰۲۶</p>
+  </header>
+  <p><strong>تاریخ:</strong> ۲۷ دسامبر ۲۰۲۶ (۶ دی ۱۴۰۵) · <strong>وضعیت:</strong> گزارش پیش از اجرا — هیچ تغییری در کد، مدل یا تنظیمات ربات‌ها اعمال نشده است
+<strong>منبع اعداد:</strong> پایگاه‌دادهٔ زندهٔ سامانه (Postgres، جدول‌های <code>BotPositions</code>، <code>StrategyDecisions</code>، <code>ScannerSignals</code>، <code>OrderIntents</code>)، گزارش‌های آموزشی داخل مخزن (<code>signal-ml/artifacts*</code>)، لاگ‌های کانتینر <code>crypto-signal-signal-ml-1</code> و <code>crypto-signal-api-1</code>، و دفتر آزمایش‌های قبلی (<code>research_lab/experiments/E0…E13</code>).</p>
+<hr />
+<h2>۱) خلاصهٔ اجرایی</h2>
+<p>نرخ برد ناوگان به <strong>۳۸٫۷٪</strong> رسیده و انتظار ریاضی هر معامله <strong>−۰٫۰۷ دلار</strong> (روی هر ۱۰ دلار نوشنال) است. ولی «نرخ برد» به‌تنهایی عدد گمراه‌کننده‌ای است: با براکت‌های متفاوتی که ربات‌ها استفاده می‌کنند، نقطهٔ سربه‌سر هر ربات فرق دارد. آنچه اهمیت دارد <strong>انتظار ریاضی خالص پس از هزینه</strong> است و این عدد الان منفی است.</p>
+<p>سه ریشهٔ اصلی ضرر (با شاهد عددی):</p>
+<ol>
+<li><strong>مدل ۵ دقیقه‌ای فقط روی BTCUSDT آموزش دیده</strong> (فرا‌داده‌های باندل: <code>symbols: ["BTCUSDT"]</code>، آموزش ۹ نوامبر ۲۰۲۶) اما با عنوان «مدل مشترک ۵ دقیقه» به <strong>۲۴۸ نماد پرپ</strong> (از جمله آلت‌کوین‌های کم‌حجم) قیمت می‌دهد. یعنی مدل روی بازاری که معامله می‌شود آموزش ندیده است.</li>
+<li><strong>سر «ارزش انتظاری» مدل (points head) هیچ قدرت رتبه‌بندی ندارد.</strong> روی هولدآوت: ضریب همبستگی رتبه‌ای اسپیرمن = <strong>−۰٫۰۰۹۸</strong> (یعنی صفر)، میانگین پیش‌بینی ۰٫۰۰۸۴R در برابر تحقق ۰٫۰۱۱۲R. همین عدد به‌عنوان <code>ScannerSignal.Score</code> هم رتبه‌بندی می‌کند و هم درِ ورود ربات‌ها است (<code>Score ≥ ۰٫۰۵</code>). میانگین Score سیگنال‌های امروز <strong>۰٫۰۴۱</strong> بود — یعنی تقریباً همهٔ سیگنال‌ها از دم پایینی توزیع انتخاب می‌شوند.</li>
+<li><strong>مدل برای یک براکت قیمت می‌دهد، ربات برای براکت دیگری معامله می‌کند.</strong> اسکنر همه را با <strong>۱٫۵ ATR حد سود / ۱٫۰ ATR حد ضرر</strong> قیمت‌گذاری می‌کند، ولی هر ربات با ضرایب خودش معامله می‌کند (ربات اصلی: ۲٫۰/۲٫۰؛ ربات‌های ناوگان: ۱٫۵/۱٫۰ تا ۳٫۰/۲٫۰). احتمال «اول TP خوردن» که مدل گزارش می‌کند مربوط به براکت دیگری است.</li>
+</ol>
+<p>و یک نشتی اجرایی مهم: <strong>بردها کوچک‌تر از طراحی محقق می‌شوند و باخت‌ها کامل.</strong> برای ربات اصلی (براکت ۱:۱):</p>
+<table>
+<thead>
+<tr>
+<th>سنجه</th>
+<th style="text-align: right;">مقدار</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>معامله‌های بسته (ربات اصلی)</td>
+<td style="text-align: right;">۳۳۳</td>
+</tr>
+<tr>
+<td>نرخ برد</td>
+<td style="text-align: right;">۴۱٪</td>
+</tr>
+<tr>
+<td>میانگین برد</td>
+<td style="text-align: right;">+۰٫۱۲۹۶ دلار = <strong>۰٫۶۷R</strong> از فاصلهٔ TP</td>
+</tr>
+<tr>
+<td>میانگین باخت</td>
+<td style="text-align: right;">−۰٫۱۷۸۲ دلار = <strong>۰٫۹۶R</strong> از فاصلهٔ SL</td>
+</tr>
+<tr>
+<td>نسبت برد/باخت محقق‌شده</td>
+<td style="text-align: right;"><strong>۰٫۶۴</strong> (طراحی: ۱٫۰۰)</td>
+</tr>
+<tr>
+<td>انتظار ریاضی هر معامله</td>
+<td style="text-align: right;"><strong>−۰٫۲۹R</strong> (≈ −۰٫۰۴۲ دلار)</td>
+</tr>
+</tbody>
+</table>
+<p>با این نسبت، نرخ برد لازم برای سربه‌سر <strong>حدود ۶۰٪</strong> است، نه ۵۰٪؛ و ما ۴۱٪ داریم.</p>
+<p><strong>نتیجه:</strong> مشکل «کم‌بودن دقت مدل» نیست؛ دیوار اصلی <strong>اقتصاد معامله</strong> است: داده/مدل نامتناسب با بازار، سر ارزش انتظاری بی‌اثر، براکت ناهماهنگ و بردهای ناقص. این همان چیزی است که آزمایش‌های قبلی مخزن (E0 تا E13) هم به آن رسیده بودند: <strong>«دیوار، اقتصاد برچسب و هزینه‌هاست، نه ظرفیت مدل»</strong>.</p>
+<p>برنامهٔ پیشنهادی: ۱۰ خط پژوهش موازی (زیر)، سپس تبدیل یافته‌ها به ۳–۵ آزمایش عددی روی دادهٔ واقعی با گیت پذیرش سخت، سپس فقط آنچه از گیت رد شد وارد مدل/ربات‌ها می‌شود.</p>
+<hr />
+<h2>۲) وضعیت فعلی ناوگان — آنچه امروز اندازه‌گیری شد</h2>
+<h3>۲٫۱ کل ناوگان (همهٔ ربات‌ها، از ۲۱ نوامبر تا الان)</h3>
+<table>
+<thead>
+<tr>
+<th>سنجه</th>
+<th style="text-align: right;">مقدار</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ربات‌های ثبت‌شده / فعال</td>
+<td style="text-align: right;">۴۰ / ۴۰</td>
+</tr>
+<tr>
+<td>معامله‌های بسته‌شده</td>
+<td style="text-align: right;">۳۵۷</td>
+</tr>
+<tr>
+<td>برد / باخت</td>
+<td style="text-align: right;">۱۳۸ / ۲۱۹</td>
+</tr>
+<tr>
+<td><strong>نرخ برد</strong></td>
+<td style="text-align: right;"><strong>۳۸٫۷٪</strong></td>
+</tr>
+<tr>
+<td>میانگین برد</td>
+<td style="text-align: right;">+۰٫۱۲۱ دلار</td>
+</tr>
+<tr>
+<td>میانگین باخت</td>
+<td style="text-align: right;">−۰٫۱۸۸ دلار</td>
+</tr>
+<tr>
+<td>سود/زیان محقق‌شدهٔ کل</td>
+<td style="text-align: right;"><strong>−۲۴٫۵۷ دلار</strong></td>
+</tr>
+<tr>
+<td>انتظار ریاضی هر معامله</td>
+<td style="text-align: right;">−۰٫۰۶۹ دلار</td>
+</tr>
+<tr>
+<td>مجموع کارمزد</td>
+<td style="text-align: right;">۳٫۴۲ دلار (~۹٫۷ بیپ در هر رفت‌وبرگشت)</td>
+</tr>
+<tr>
+<td>میانگین کندل‌های نگهداری</td>
+<td style="text-align: right;">۶٫۳</td>
+</tr>
+</tbody>
+</table>
+<h3>۲٫۲ به تفکیک جهت، دلیل خروج و روز</h3>
+<table>
+<thead>
+<tr>
+<th>جهت</th>
+<th style="text-align: right;">تعداد</th>
+<th style="text-align: right;">نرخ برد</th>
+<th style="text-align: right;">انتظار ریاضی</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>لانگ</td>
+<td style="text-align: right;">۱۷۳</td>
+<td style="text-align: right;"><strong>۳۱٫۲٪</strong></td>
+<td style="text-align: right;">−۰٫۱۲۴ دلار</td>
+</tr>
+<tr>
+<td>شورت</td>
+<td style="text-align: right;">۱۸۴</td>
+<td style="text-align: right;">۴۵٫۷٪</td>
+<td style="text-align: right;">−۰٫۰۱۷ دلار</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>دلیل خروج</th>
+<th style="text-align: right;">تعداد</th>
+<th style="text-align: right;">سهم</th>
+<th style="text-align: right;">نرخ برد</th>
+<th style="text-align: right;">میانگین P&amp;L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>حد سود (TP)</td>
+<td style="text-align: right;">۱۱۹</td>
+<td style="text-align: right;">۳۳٪</td>
+<td style="text-align: right;">۹۱٫۶٪</td>
+<td style="text-align: right;">+۰٫۱۳۳</td>
+</tr>
+<tr>
+<td>حد ضرر (SL)</td>
+<td style="text-align: right;">۱۴۶</td>
+<td style="text-align: right;">۴۱٪</td>
+<td style="text-align: right;">۰٫۷٪</td>
+<td style="text-align: right;">−۰٫۲۳۷</td>
+</tr>
+<tr>
+<td>خروج زمانی (سرِ افق)</td>
+<td style="text-align: right;">۸۵</td>
+<td style="text-align: right;">۲۴٪</td>
+<td style="text-align: right;">۲۸٫۲٪</td>
+<td style="text-align: right;">−۰٫۰۴۷</td>
+</tr>
+<tr>
+<td>سایر</td>
+<td style="text-align: right;">۷</td>
+<td style="text-align: right;">۲٪</td>
+<td style="text-align: right;">۵۷٪</td>
+<td style="text-align: right;">−۰٫۰۱۳</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>روز (UTC)</th>
+<th style="text-align: right;">تعداد</th>
+<th style="text-align: right;">نرخ برد</th>
+<th style="text-align: right;">P&amp;L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>۲۷ دسامبر (روز راه‌اندازی ناوگان)</td>
+<td style="text-align: right;">۲۷</td>
+<td style="text-align: right;"><strong>۱۱٫۱٪</strong></td>
+<td style="text-align: right;"><strong>−۱۱٫۱۱</strong></td>
+</tr>
+<tr>
+<td>۱۴ دسامبر</td>
+<td style="text-align: right;">۷</td>
+<td style="text-align: right;">۵۷٪</td>
+<td style="text-align: right;">+۰٫۰۹</td>
+</tr>
+<tr>
+<td>۱۳ دسامبر</td>
+<td style="text-align: right;">۲۱</td>
+<td style="text-align: right;">۲۹٪</td>
+<td style="text-align: right;">−۱٫۰۶</td>
+</tr>
+<tr>
+<td>۱۲ دسامبر</td>
+<td style="text-align: right;">۲۵</td>
+<td style="text-align: right;">۲۰٪</td>
+<td style="text-align: right;">−۳٫۸۳</td>
+</tr>
+<tr>
+<td>۱۱ دسامبر</td>
+<td style="text-align: right;">۱۹</td>
+<td style="text-align: right;">۵۳٪</td>
+<td style="text-align: right;">−۰٫۱۲</td>
+</tr>
+</tbody>
+</table>
+<p>نکته: <strong>۳۳۳ معامله از ۳۵۷ مربوط به ربات اصلی است</strong>؛ ۳۹ ربات جدید ناوگان از ظهر امروز فقط ۲۴ معامله بسته‌اند (۲۷ معاملهٔ امروز شامل هر دو). امروز بدترین روز بود: بیشتر لانگ‌ها در بازاری که به آن‌ها جهت نداد.</p>
+<h3>۲٫۳ تمرکز زیان روی نمادها</h3>
+<p>بیشترین زیان: <code>SKYAIUSDT</code> (۳۹ معامله، ۳۸٫۵٪ برد، −۸٫۱۱ دلار)، <code>SQDUSDT</code> (۱۱ معامله، ۱۸٪ برد، −۱٫۸۷)، <code>INITUSDT</code> (۱۶ معامله، ۳۷٫۵٪، −۱٫۲۶)، <code>UBUSDT</code> (۶ معامله، ۱۷٪، −۱٫۱۹). یعنی زیان روی آلت‌های کم‌عمق متمرکز است — همان‌هایی که مدل روی آن‌ها هیچ داده‌ای ندیده.</p>
+<hr />
+<h2>۳) یافته‌های کلیدی (با شاهد)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>یافته</th>
+<th>شاهد</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td><strong>مدل ۵m فقط BTC.</strong> <code>metadata.symbols = ["BTCUSDT"]</code>، ۳۰۰٬۳۰۷ کندل، آموزش ۹ نوامبر ۲۰۲۶. اسکنر هر پاس ۲۴۸ نماد را با آن قیمت می‌زند (لاگ API: «۱۲ تا ۱۵ سیگنال model-priced از ۲۴۸ نماد»).</td>
+<td>باندل <code>_pooled_5m.joblib</code> در کانتینر signal-ml، لاگ‌های <code>crypto-signal-api-1</code></td>
+</tr>
+<tr>
+<td>F2</td>
+<td><strong>سر points (ارزش انتظاری) بی‌اثر است.</strong> هولدآوت: spearman −۰٫۰۰۹۸، MAE ۱٫۰۹R، میانگین پیش‌بینی ۰٫۰۰۸۴R در برابر تحقق ۰٫۰۱۱۲R؛ نرخ بردِ آستانه ۰٫۴۱.</td>
+<td><code>metadata.points.holdout</code> در باندل</td>
+</tr>
+<tr>
+<td>F3</td>
+<td><strong>همین عدد بی‌اثر، درِ ورود است.</strong> <code>ScannerSignal.Score = ExpectedPoints</code>؛ شرط ربات <code>Score ≥ ۰٫۰۵</code>؛ میانگین Score سیگنال‌های ۳ ساعت اخیر <strong>۰٫۰۴۱</strong> (زیر آستانه) و میانگین Confidence <strong>۰٫۴۶۵</strong>.</td>
+<td><code>ScannerSignals</code> امروز؛ <code>BotTickExecutor.cs</code> خط ۴۲۳؛ <code>appsettings.Development.json</code> خط ۲۰</td>
+</tr>
+<tr>
+<td>F4</td>
+<td><strong>براکت مدل ≠ براکت ربات.</strong> مدل با ۱٫۵/۱٫۰ قیمت می‌دهد (<code>ScannerOptions.ModelTakeProfitAtr=1.5 / ModelStopLossAtr=1.0</code>)، ربات با ضرایب خودش معامله می‌کند (۲٫۰/۲٫۰ ربات اصلی؛ ۱٫۵/۱٫۰ تا ۳٫۰/۲٫۰ بقیه).</td>
+<td><code>MarketScannerService.cs</code> (ثابت‌های ScannerOptions)؛ <code>TradingBots</code></td>
+</tr>
+<tr>
+<td>F5</td>
+<td><strong>عدم‌تقارن محقق‌شده: برد ۰٫۶۷R، باخت ۰٫۹۶R.</strong> بردها خیلی کمتر از فاصلهٔ TP پر می‌شوند؛ باخت‌ها تقریباً کامل.</td>
+<td>محاسبه روی ۳۳۳ معاملهٔ ربات اصلی</td>
+</tr>
+<tr>
+<td>F6</td>
+<td><strong>سمت لانگ حفرهٔ اصلی است:</strong> ۱۷۳ معامله، ۳۱٪ برد، انتظار −۰٫۱۲۴ در برابر شورت −۰٫۰۱۷.</td>
+<td>جدول ۲٫۲</td>
+</tr>
+<tr>
+<td>F7</td>
+<td><strong>خروج زمانی ۲۴٪ معامله‌ها را با انتظار منفی می‌بندد</strong> (۸۵ معامله، میانگین −۰٫۰۴۷؛ میانگین برد ۰٫۰۵۹ در برابر باخت ۰٫۰۹۱).</td>
+<td>جدول دلیل خروج</td>
+</tr>
+<tr>
+<td>F8</td>
+<td><strong>یادگیری آنلاین خاموش است.</strong> هر فراخوانی <code>record_trade_outcome</code> با <code>PermissionError: /app/artifacts/online/trade_samples.jsonl</code> رد می‌شود — <strong>۱۵۴ خطا</strong> ثبت شد؛ کانتینر با uid=100 اجرا می‌شود و والیوم مال uid=1000 است. آخرین نوشته در فایل: ۳۰ نوامبر.</td>
+<td>لاگ کانتینر signal-ml</td>
+</tr>
+<tr>
+<td>F9</td>
+<td><strong>مدل‌های ۱ ساعته هم لبه ندارند</strong> (برای واقع‌بینی انتظارات): گزارش ۲۱ دسامبر، هولدآوت براکت‌بک‌تست همهٔ ۷ نماد منفی — مثلاً BTC: ۳۵٫۴٪ برد در برابر سربه‌سر ۴۴٫۷٪ پیش از هزینه و ۵۷٪ با هزینه، انتظار −۰٫۵۳ ATR.</td>
+<td><code>artifacts/models/REPORT.md</code></td>
+</tr>
+<tr>
+<td>F10</td>
+<td><strong>سابقهٔ آزمایش‌ها همه REJECT است:</strong> E0 (هندسهٔ براکت × آستانه — همهٔ ۴۲ خانه منفی)، E1 (برچسب هزینه‌آگاه)، E2 (فاندینگ)، E3/E6 (۱۵m و TCN)، E4 (میلیمیکر)، E8 (۴h)، E9 (مایکرواستراکچر)، E10/E12 (فیلتر و حجم نوسان)، E13 (کالیبراسیون). نتیجهٔ ثبت‌شده: دیوار = اقتصاد برچسب و هزینه.</td>
+<td><code>research_lab/experiments/*_RESULT.md</code></td>
+</tr>
+<tr>
+<td>F11</td>
+<td><strong>دادهٔ ۵m برای آلت‌ها وجود ندارد.</strong> تنها ۷ جفت بزرگ فایل ۵m دارند (BTC/ETH/BNB/SOL/XRP/ADA/DOGE)؛ بقیهٔ ۷۵ فایل CSV عمدتاً ۱h برای ۳۵ نماد است؛ جهان کاوش‌شدهٔ اسکنر ۴۶۲ پرپ است.</td>
+<td><code>signal-ml/data/</code></td>
+</tr>
+<tr>
+<td>F12</td>
+<td><strong>درِ ورود مدل صفر است:</strong> <code>ModelMinimumConfidence = 0</code>، <code>ModelMinimumExpectedPoints = 0</code>؛ عملاً تنها فیلتر، <code>Score ≥ 0.05</code> است.</td>
+<td><code>ScannerOptions</code></td>
+</tr>
+<tr>
+<td>F13</td>
+<td><strong>فرا‌داده‌های مدل ۵m گم است:</strong> <code>metadata.json</code> کنار باندل‌ها فقط ۱h (دسامبر) را توصیف می‌کند؛ باندل ۵m (۹ نوامبر) گزارش/فرا‌دادهٔ جدا ندارد → داشبورد ML و مانیتورینگ، مدل واقعیِ در حال سرو را نمی‌بینند.</td>
+<td><code>artifacts/models/</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>۴) تشخیص: چرا نرخ برد افت کرد</h2>
+<p>سه لایه روی هم افتاده‌اند:</p>
+<ol>
+<li><strong>لایهٔ داده و مدل</strong> — مدل ۵m روی یک دارایی (BTC) و تا ۹ نوامبر آموزش دیده؛ روی ۲۴۸ نماد دیگر با نوسان و رژیم متفاوت استفاده می‌شود. سر رگرسیونِ ارزش انتظاری عملاً تصادفی است ولی تنها معیار رتبه‌بندی و پذیرش سیگنال است. کالیبراسیون احتمال هم روی دادهٔ BTC انجام شده، پس روی آلت‌ها معتبر نیست (نرخ برد محقق ۳۸٫۷٪ در برابر ادعای ~۴۶–۵۳٪).</li>
+<li><strong>لایهٔ تطابق</strong> — براکتی که مدل قیمت داده با براکتی که ربات اجرا می‌کند یکی نیست؛ آستانهٔ ورود ۰٫۰۵ روی عددی اعمال می‌شود که توزیعش (میانگین ۰٫۰۴۱) یعنی تقریباً هیچ سیگنالی واجد شرایط نیست و آن‌های واجد شرایط از دم بی‌کیفیت‌اند؛ هیچ دروازه‌ای برای «لانگ در روند نزولی» و «ساعت/رژیم» نیست.</li>
+<li><strong>لایهٔ اجرا</strong> — بردها ۰٫۶۷R محقق می‌شوند (یعنی ۳۳٪ از حرکتِ هدف از دست می‌رود: کارمزد، لغزش، خروج زودهنگام/دیرهنگام) در حالی که باخت‌ها ۰٫۹۶R کامل‌اند؛ و ۲۴٪ معامله‌ها با خروج زمانی بسته می‌شوند که خودش انتظار منفی دارد. یادگیری آنلاین هم به‌خاطر باگ دسترسی فایل از کار افتاده و حلقهٔ بازخورد بسته است.</li>
+</ol>
+<p><strong>آنچه این نیست:</strong> «کمبود مدل عمیق‌تر» یا «کالیبراسیون بهتر». هر دو قبلاً آزمایش شده و رد شده‌اند (F10). مسیر درست: <strong>بازسازی داده و برچسب بر اساس اقتصاد معامله، هم‌تراز کردن مدل و براکت ربات، افزودن اطلاعات تازه (مشتقات/میکروساختار/رژیم)، و سپس مدل‌سازی.</strong></p>
+<hr />
+<h2>۵) برنامهٔ کاری — چه می‌کنم</h2>
+<h3>فاز ۰ — پاک‌سازی و مبنای اندازه‌گیری (سریع، قبل از هر چیز)</h3>
+<ul>
+<li>رفع خطای دسترسی فایل یادگیری آنلاین (مالکیت والیوم/uid کانتینر) تا نتایج معامله‌ها دوباره ثبت شوند.</li>
+<li>ساخت اسکریپت «کارنامهٔ زنده» (<code>scripts/</code> یا پوشهٔ ابزار) که هر بار همین جدول‌های بخش ۲ را از DB بیرون بکشد: نرخ برد، انتظار ریاضی به R، نسبت برد/باخت محقق، کارمزد، به تفکیک ربات/جهت/دلیل خروج/روز. این می‌شود معیار قبل/بعد.</li>
+<li>ثبت وضعیت فعلی به‌عنوان «مبنای منجمد» (Baseline) تا هر تغییری مقایسه‌پذیر باشد.</li>
+</ul>
+<h3>فاز ۱ — ۱۰ خط پژوهش موازی (۱۰ زیرعامل موازی)</h3>
+<p>هر خط یک گزارش پژوهشی مستند (با منبع، تاریخ و لینک) تحویل می‌دهد؛ خروجی هر خط باید به <strong>فرمول/فیچر قابل پیاده‌سازی</strong> و <strong>۳ تا ۵ فرضیهٔ آزمون‌پذیر</strong> برسد، نه خلاصهٔ کتاب.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>خط پژوهشی</th>
+<th>پرسش اصلی</th>
+<th>خروجی برای خط تولید</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>۱</td>
+<td><strong>Meta-labeling، کالیبراسیون و حجم معامله</strong> (López de Prado؛ برچسب‌های سه‌گانه، وزن نمونه، اعتبارسنجی purged)</td>
+<td>آیا مدل «جهت» و «اندازه/اعتماد» را باید جدا کرد؟ آستانهٔ ورود از کدام توزیع؟</td>
+<td>طراحی دو‌مرحله‌ای: مدل جهت + مدل متا برای «این سیگنال را بگیر یا نه»؛ فرمول bet sizing؛ اسکیم اعتبارسنجی</td>
+</tr>
+<tr>
+<td>۲</td>
+<td><strong>کتابخانهٔ اندیکاتور و فیچر تکنیکال</strong> (مومنتوم، بازگشت به میانگین، نوسان، حجم، الگوها)</td>
+<td>کدام اندیکاتورها/فیچرها در ۵m کریپتو شواهد قابل تکرار دارند؟ کدام‌ها نویزند؟</td>
+<td>لیست فیچرهای نامزد با فرمول دقیق (ATR bands، VWAP z، RSI divergence، Donchian، Keltner، OBV/CMF، VWAP anchored، …) با اولویت</td>
+</tr>
+<tr>
+<td>۳</td>
+<td><strong>مشتقات و میکروساختار</strong> (فاندینگ، OI، بیسیس، long/short ratio، taker buy/sell، CVD، لیکوییدیشن، order book imbalance)</td>
+<td>آیا داده‌های مشتقات در Binance USDT-M به‌صورت علنی و تاریخی قابل گرفتن‌اند؟ کدام‌ها در ۵m پیش‌بین‌اند؟</td>
+<td>فیچرهای مشتقات با قاعدهٔ علیّت (بدون نگاه به آینده)؛ دستورهای دریافت داده</td>
+</tr>
+<tr>
+<td>۴</td>
+<td><strong>رژیم بازار، سشن و زمان‌بندی</strong> (HMM/GARCH، تغییر رژیم، volatility targeting، پروفایل ساعتی)</td>
+<td>در چه رژیمی مدل کار می‌کند و در چه رژیمی نه؟ آیا فیلتر رژیم/سشن نرخ برد را بالا می‌برد؟</td>
+<td>دروازهٔ رژیم (trend vs chop vs high-vol) و ساعت‌های مجاز؛ معیار خاموش‌کردن خودکار در رژیم نامناسب</td>
+</tr>
+<tr>
+<td>۵</td>
+<td><strong>مدیریت خروج و هندسهٔ براکت</strong> (TP/SL، trailing، time stop، خروج جزئی)</td>
+<td>چرا بردها ۰٫۶۷R محقق می‌شوند؟ هندسهٔ بهینه با هزینهٔ واقعی چیست؟</td>
+<td>جدول هندسهٔ پیشنهادی (ATR multiples + horizon) + منطق trailing/time-stop؛ رفع برد ناقص</td>
+</tr>
+<tr>
+<td>۶</td>
+<td><strong>استراتژی‌های قاعده‌محور و آرشیو استراتژی</strong> (شکست، بازگشت، momentum ignition، breakout حجمی، اسکالپ)</td>
+<td>چه استراتژی‌های شناخته‌شده‌ای در ۵m کریپتو سابقهٔ منتشرشده و قابل بازتولید دارند؟ پارامترها؟</td>
+<td>۳–۵ استراتژی نامزد با پارامتر و شرط ورود/خروج، آمادهٔ بک‌تست در دفتر E</td>
+</tr>
+<tr>
+<td>۷</td>
+<td><strong>متدولوژی بک‌تست و کنترل بیش‌برازش</strong> (CPCV، deflated Sharpe، PBO، تصحیح آزمون‌های چندگانه، مدل هزینه)</td>
+<td>با این تعداد آزمایش (E0–E13)، چطور مطمئن شویم یافته‌ها شانس نیستند؟</td>
+<td>پروتکل ارزیابی E14+؛ آستانهٔ پذیرش آماری؛ قالب دفتر آزمایش</td>
+</tr>
+<tr>
+<td>۸</td>
+<td><strong>مدل‌های دنباله‌ای و یادگیری عمیق</strong> (TCN، GRU/LSTM، PatchTST، N-HiTS، boosting مدرن)</td>
+<td>با دادهٔ جدولی ۴۲ فیچری و CPU، چه معماری‌ای واقعاً ارزش افزوده دارد؟ چه چیزی قبلاً شکست خورده و چرا؟</td>
+<td>معماری نامزد + دستور آموزش + انتظار واقع‌بینانه؛ لیست «این‌ها را دوباره امتحان نکن»</td>
+</tr>
+<tr>
+<td>۹</td>
+<td><strong>استراتژی‌های مقطعی و نسبی</strong> (مومنتوم/بازگشت مقطعی، بتای آلت به BTC، دامیننس، جفت‌ها/هم‌انباشتگی، خوشه‌بندی، پورتفوی)</td>
+<td>آیا سیگنال در «رتبه‌بندی نمادها» هست (کدام آلت قوی‌تر است) نه در «زمان‌بندی یک نماد»؟</td>
+<td>فیچرهای مقطعی (rank، breadth، dispersion)؛ ایدهٔ پورتفوی مارکت‌نوترال</td>
+</tr>
+<tr>
+<td>۱۰</td>
+<td><strong>اجرا و ساختار هزینه</strong> (کارمزد maker/taker، اسپرد، لغزش، فاندینگ، انواع سفارش، رفتار تست‌نت)</td>
+<td>چرا بردها ناقص و باخت‌ها کامل‌اند؟ ارزان‌ترین شکل اجرای همین ایده چیست؟</td>
+<td>مدل هزینهٔ واقعی + قواعد اجرا (limit/post-only، TP/SL در صرافی یا محلی، حداقل تیک/لات، پنجرهٔ فاندینگ)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>روش هر خط:</strong> منابع اصلی (مقالات، کتاب‌ها، مستندات رسمی صرافی‌ها، مخازن متن‌باز با نسخهٔ مشخص) + تاریخ برداشت + تفکیک «شاهد / استنباط / فرضیه»؛ در پایان: جدول اولویت (اثر × هزینه) و ۳–۵ فرضیهٔ آزمون‌پذیر.</p>
+<h3>فاز ۲ — سنتز و اولویت‌بندی</h3>
+<p>۱۰ گزارش در یک ماتریس واحد ادغام می‌شود: هر پیشنهاد با «اثر مورد انتظار روی انتظار ریاضی خالص»، «هزینهٔ پیاده‌سازی»، «ریسک» و «وابستگی» رتبه می‌گیرد. خروجی: ۳ تا ۵ آزمایش با تعریف دقیق (E14، E15، …).</p>
+<h3>فاز ۳ — آزمایش روی دادهٔ واقعی (با گیت پذیرش)</h3>
+<ul>
+<li>ساخت مجموعه‌دادهٔ ۵ دقیقه‌ای چندنمادی (از ۷ جفت موجود + دریافت تاریخچهٔ پرپ‌های نقدشونده از آرشیو عمومی Binance؛ اگر دسترسی نبود، صریح گزارش می‌شود).</li>
+<li>برچسب‌گذاری هزینه‌آگاه (سه‌گانه با کسر کارمزد/لغزش از نتیجه) + اعتبارسنجی purged و هولدآوت دست‌نخورده.</li>
+<li>مقایسهٔ «مبنا» با نامزدها روی همان قواعد؛ فقط برنده‌ها به مرحلهٔ بعد.</li>
+<li><strong>گیت پذیرش:</strong> انتظار ریاضی خالص &gt; ۰ با کران پایین ۹۵٪ مثبت روی هولدآوت، PF ≥ ۱٫۱۰ پس از هزینه، و بهبود log-loss/کالیبراسیون. هر چیز زیر گیت، رد و ثبت می‌شود (مثل E0–E13).</li>
+</ul>
+<h3>فاز ۴ — استقرار، پایش و یادگیری</h3>
+<ul>
+<li>هم‌تراز کردن براکت ربات‌ها با براکتی که مدل قیمت می‌دهد (یا قیمت‌گذاری به‌ازای براکت هر ربات).</li>
+<li>فعال‌کردن مجدد یادگیری آنلاین و ثبت فرا‌داده‌های مدل ۵m (نسخه، تاریخ آموزش، معیارها) برای دیدن در داشبورد.</li>
+<li>آموزش مجدد دوره‌ای + هشدار دریفت؛ و امکان برگشت سریع (rollback) اگر معیار زنده افت کرد.</li>
+</ul>
+<hr />
+<h2>۶) معیارهای موفقیت (چه چیزی «بهتر شد» حساب می‌شود)</h2>
+<ol>
+<li><strong>انتظار ریاضی خالص به R</strong> (نه فقط نرخ برد) روی معامله‌های واقعی/کاغذی، مثبت شود.</li>
+<li>مدل روی <strong>هولدآوت دست‌نخورده</strong> با برچسب هزینه‌آگاه، log-loss بهتر از مبنا و انتظار خالص مثبت بدهد.</li>
+<li><strong>کالیبراسیون:</strong> احتمال ادعایی با نرخ برد محقق هم‌خوان شود (ECE &lt; ۰٫۰۲ روی دادهٔ آلت‌ها).</li>
+<li><strong>ثبات:</strong> حداقل دو هفتهٔ معاملات کاغذی با انتظار مثبت و بدون افت شدید در رژیم‌های مختلف.</li>
+<li>هیچ تغییری بدون شاهد قبل/بعد و بدون امکان بازگشت منتشر نشود.</li>
+</ol>
+<p>اگر داده گفت لبه‌ای وجود ندارد، همان را صریح می‌گویم — هدف «بهتر شدن عدد روی کاغذ» نیست، هدف تصمیم درست است.</p>
+<hr />
+<h2>۷) ریسک‌ها و محدودیت‌ها</h2>
+<ul>
+<li><strong>دادهٔ زنده کم است</strong> (۳۵۷ معامله، یک روز ناوگان) — نتیجه‌گیری آماری از آن ممکن نیست؛ باید با بک‌تست و کاغذی پوشش داد.</li>
+<li><strong>بیش‌برازش:</strong> با ۱۴ آزمایش قبلی، خطر «یافتن الگوی شانسی» بالاست؛ گیت‌های فاز ۲ و ۳ برای همین‌اند.</li>
+<li><strong>تست‌نت:</strong> کارمزد/لغزش/عمق تست‌نت با بازار واقعی یکی نیست؛ اعداد هزینه باید از هر دو تخمین زده شود.</li>
+<li><strong>دسترسی به داده:</strong> دریافت تاریخچهٔ ۵m آلت‌ها ممکن است محدود یا کند باشد؛ اگر نشد، دامنهٔ آموزش محدود می‌ماند و باید صریح گفته شود.</li>
+<li><strong>عدم‌قطعیت مدل‌های عمیق روی CPU:</strong> ظرفیت محاسباتی محدود است (بدون GPU)؛ انتظار معجزه از TCN/PatchTST نداریم.</li>
+</ul>
+<hr />
+<h2>۸) پیوست — فایل‌ها و منابع بررسی‌شده</h2>
+<ul>
+<li><code>src/signal-ml/artifacts/models/_pooled_5m.joblib</code> (فرا‌داده: <code>symbols</code>, <code>points.holdout</code>, <code>calibration</code>) — بازرسی‌شده در کانتینر signal-ml.</li>
+<li><code>src/signal-ml/artifacts/models/REPORT.md</code> (۱h، ۲۱ دسامبر)؛ <code>src/signal-ml/artifacts_5m/models/REPORT.md</code> (۵m، ۲۷ اوت).</li>
+<li><code>src/signal-ml/research_lab/ASSESSMENT.md</code> و <code>research_lab/experiments/E0…E13_RESULT.md</code>.</li>
+<li><code>src/backend/.../MarketScannerService.cs</code> (<code>ScannerOptions</code>: مدل ۱٫۵/۱٫۰، <code>ModelEnabled</code>)، <code>BotTickExecutor.cs</code> (منطق claim، <code>Score ≥ ScannerMinimumScore</code>، ساخت براکت از ضرایب ربات)، <code>TradingOptions.cs</code> (<code>ScannerMinimumScore</code>، <code>ScannerMinimumStopTicks</code>، <code>ScannerCandidateDepth</code>).</li>
+<li><code>appsettings.Development.json</code> (<code>Trading.ScannerMinimumScore = 0.05</code>, …).</li>
+<li>پایگاه‌داده: <code>BotPositions</code> (۳۵۷ بسته)، <code>StrategyDecisions</code>، <code>ScannerSignals</code> (میانگین Score ۰٫۰۴۱ و Confidence ۰٫۴۶۵)، <code>OrderIntents</code>، <code>TradingBots</code> (۴۰ ربات).</li>
+<li>لاگ‌ها: <code>crypto-signal-signal-ml-1</code> (۱۵۴ خطای <code>record_trade_outcome</code>)، <code>crypto-signal-api-1</code> («Scanner pass … model-priced …»).</li>
+</ul>
+  <footer class="doc">CRYPTOSIGNAL // GOD&rsquo;S-EYE FLEET · MODEL IMPROVEMENT BRIEF · بر پایهٔ دادهٔ زندهٔ ۲۷ دسامبر ۲۰۲۶</footer>
+</div>
+</body>
+</html>

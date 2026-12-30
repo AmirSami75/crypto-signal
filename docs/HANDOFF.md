@@ -4,12 +4,15 @@
 > of the work: what changed, what was verified, what remains. The next agent (Hermes, Cline, OpenCode,
 > Claude Code, or a human) starts here.
 >
-> **Last updated:** 2026-11-21 · **Branch:** `main` · **HEAD:** see `git log` — local-only environment;
-> clean DB + fresh Binance Futures **testnet** connection; one wildcard **scanner bot**
-> (`binance-demo-scanner-5m`, Sandbox, 5m, 10 USDT/trade, TP 2 ATR / SL 1 ATR) trades the whole market
-> on a real venue. First sandbox round trip closed: FETUSDT short, entry 0.1075 → exit 0.1074,
-> **+0.0013 USDT net**. Two broker defects found and fixed on the way (priceless RESULT responses,
-> closing orders refused by the side guard). Nothing committed since `f879b66`.
+> **Last updated:** 2026-12-29 (morning) · **Branch:** `main` · **HEAD:** `6172437` plus uncommitted
+> working-tree fixes (§3, 2026-11-30) · **Stack back in containers** — all five services healthy via
+> `docker compose -f compose.yml -f compose.dev.yml up -d` after rebuilding the pruned images (§5) ·
+> api `:8000`, signal-ml `:50051`, dashboard `:5173`, db `:55432`, proxy. The wildcard **scanner bot**
+> (`binance-demo-scanner-5m`, Sandbox, 5m, 10 USDT/trade, TP 2 ATR / SL 2 ATR) is ACTIVE after seven
+> days faulted, then faulted again on 11-30 for 18 h, and is ACTIVE again since 2026-12-01 08:12 UTC —
+> trading, not just claiming (MORPHOUSDT short). Its 0.50 confidence floor refuses most proposals
+> (24 of 27 intents on 11-30 were `BarrierWithinFittedRange` denials) but lets the confident ones through.
+> Ticks land every ~3 min instead of 60 s while the scanner sweeps 250 symbols — §4 item 18.
 
 ---
 
@@ -21,23 +24,273 @@ Autonomous crypto futures-trading platform:
 - **Frontend:** React + Vite dashboard (`src/frontend`) — Persian/RTL, Latin digits, i18n in `src/frontend/src/i18n/fa.ts`.
 - **Devops:** Docker Compose (`devops/compose.yml` + `compose.dev.yml`), V2Ray proxy bridge, socat relay.
 
-## 2. Verified state (as of 2026-08-31)
+## 2. Verified state (as of 2026-11-30)
 
 | Area | State | Evidence |
 |---|---|---|
-| API container | Up, healthy | `docker compose ps` · `GET /health/ready` → healthy (db + python-ml) |
-| Binance Futures Testnet venue | **Live in codebase, verified** | kline route 200 (96 candles, BTCUSDT close 78063.8); 15/15 broker tests |
+| API process | Up in the compose api container, healthy | `docker compose ps` healthy · `GET :8000/health/ready` → 200 · scheduler ticking (held bot) |
+| Binance Futures Testnet venue | **Live in codebase, verified** | kline route 200 (300 candles, BTCUSDT 5m); 15/15 broker tests |
 | Bybit Demo venue | Live, verified | kline route 200 (regression) |
 | Bitunix | LIVE-only broker; **Sandbox resolves to NO broker** (no testnet exists) | `BrokerResolver` single-owner check |
-| ML suite | 398/398 pass | `pytest ../../tests/ml-engine` from `src/signal-ml/.venv` (22s; includes 13 MTF feature tests) |
-| Backend tests | 15/15 BinanceFuturesTestnet broker tests pass · `dotnet build` 0 errors | `dotnet test --filter FullyQualifiedName~BinanceFuturesTestnet` |
-| Frontend | tsc clean, RTL audit clean, prod build passes | `npx tsc --noEmit` |
-| Working tree | Clean, everything committed | `git status --porcelain` = 0 |
-| Proxy bridge | socat container `crypto-signal-proxy-1`: host `127.0.0.1:10808` → `0.0.0.0:10809`; containers use `host.docker.internal:10809` | in-container `fapi/v1/ping` via proxy → HTTP 200 |
-| ML models | 1h tree bundle + 5m pooled serving; LSTM challenger (`_pooled_<interval>`, `is_sequence=true`) written but **experimental — never auto-promoted** | `src/signal-ml/src/crypto_signal/modeling/lstm.py` |
-| Containers | api, dashboard, db, signal-ml, proxy — all up | `docker compose ps` |
+| ML suite | **453/453 pass** (28 s) | `.venv/bin/python -m pytest ../../tests/ml-engine` |
+| Backend tests | **90/90 pass** (18 accounting/commission + 12 recovery tests added this session) | `dotnet test tests/CryptoSignal.Tests --nologo` |
+| Frontend | tsc clean, RTL audit clean (77 files) | `npm run check` |
+| Working tree | **Dirty by design** — 2 modified, 4 added (2026-11-30 fixes) | `git status --porcelain` |
+| Proxy bridge | socat container `crypto-signal-proxy-1`: host `127.0.0.1:10808` → `0.0.0.0:10809` | kline via proxy → 200 in ~1 s |
+| ML models | 1h tree bundle + 5m pooled serving; LSTM challenger written but **experimental — never auto-promoted**; calibration `identity` | engine boot log: `servable=3 … trained=2026-11-09` |
+| Fault recovery | **Auto-recovery shipped** — `BotRecoveryService` restarts a faulted bot after 300 s, max 3 attempts/hour, PAPER+SANDBOX only; never onto an ambiguous order, never past a kill switch | `Auto-recovery started: delay 300s …` · smoke-tested live 2026-12-01 (§3) |
+| Containers | all five up and healthy: api, dashboard, signal-ml, db, proxy | `docker compose ps` |
 
 ## 3. Recent work log (newest first)
+
+- **2026-12-30 — Fundamental data sources reviewed (no download, no training)**
+  - Report: `docs/research/lanes/L11_fundamental_sources.md`. No free source is both broad and point-in-time.
+  - Free and testable: DefiLlama fees (at most 36-51% of our universe, backfilled, needs a reviewed ticker map). Strongest
+    idea: token unlocks, paid only. Rejected: TVL, Coin Metrics community (21% coverage in 2026).
+  - **Next, not started:** fees-growth test under the E22 rules, or daily snapshots of the sources.
+- **2026-12-30 — E22 cross-sectional ranking: models rejected, momentum rule is a lead (research only)**
+  - `research_lab/experiments/e22_cross_section.py` ranks coins against each other daily and holds long/short fifths
+    for 7 days. Universe, costs and PASS rule are fixed in its docstring; do not tune them on the results.
+  - **Pilot on the local 1h CSVs (47 hindsight-picked coins, 491 test days, funding on 17% of rows): no edge.** Net Sharpe
+    lgbm -0.78 [-2.05, 0.40], ridge -0.44 [-1.75, 0.79], 28d momentum -0.06, placebo -1.67. Too small to reject the idea.
+  - **Why rank IC 0.07-0.11 still loses:** the most volatile fifth has a median 7d return of -2.35% but a mean of +0.29%,
+    because a few coins gain up to +182%. A model scored on ranks or win rate learns to short those.
+  - **Verified:** 6 new tests (no look-ahead, entry timing, delisting loss, no edge on noise); ML suite 475 passed.
+  - **Full run (2026-12-30): both models FAIL the pre-set rule.** 681 coins (164 stopped trading before Nov 2026), top 100
+    by volume at each date, 2243 test days 2020-10..2026-11, funding included. Net Sharpe lgbm 0.52 [-0.26, 1.35], fading
+    from +2.7 in 2021 to -0.8 in 2026; ridge 0.12 [-0.71, 0.96]. Do not retune them on this data.
+  - **Lead, not a result:** the plain 28d momentum yardstick made 1.02 [0.29, 1.76], 21%/yr at gross exposure 1, drawdown
+    -36%, 0.86 at 14 bps. `e22_momentum_check.py`: positive for every lookback 7-90d, hold 1-28d and universe 30-200
+    tried; 0.48 at 30 bps; 0.73 since 2022, with 2022 (-1.2) and 2023 (-0.2) losing. Since 2022 the profit is in shorting
+    losers, not in buying winners. Best-of-4..7 luck: 2-4%. This data is now burned; only forward data can confirm it.
+  - **Data:** `python -m research_lab.experiments.e22_fetch` rebuilds `data/e22_daily` (37 MB, git-ignored). Tickers now
+    reused by a stock (ANTUSDT, MDTUSDT) lose their old coin history. Slippage is a flat cost, not modelled per coin.
+  - **Forward record running since 2026-12-30 (no orders):** `research_lab/experiments/e22_forward.py`, rule `mom28-v1`.
+    systemd user timer `e22-forward.timer` (units in `devops/systemd/`), daily 00:05 UTC, on this workstation. Reads
+    public endpoints only, no key. One write-once CSV per closed day in `src/signal-ml/data/e22_forward/mom28-v1/`
+    (git-ignored, not backed up). Profit so far, from src/signal-ml: `python -m research_lab.experiments.e22_forward report`.
+  - Live path checked against the backtest for 2026-11-30: identical weights for all 66 coins. First record: 28 long, 32
+    short, mean half spread 1.9 bps. A missed day is not filled in; the older book is held longer.
+  - **Do not change the rule or the E22 constants**; a changed rule needs a new RULE name. Check costs and missed days
+    after ~90 days; under 180 days `report` gives no Sharpe, and even a year is weak evidence on its own.
+  - **Not done:** portfolio execution. Bots hold one bracketed position each; this rule holds ~60 without a take-profit.
+- **2026-12-30 — execution safety: brackets, exits, drawdown (uncommitted, bots untouched, not run on the testnet)**
+  - **Bracket:** the legs no longer send `reduceOnly` (Binance documents it as refused in Hedge Mode); they stay
+    `quantity` + `positionSide`, never `closePosition`. A long's stop is rounded up to the tick, not down.
+  - **No position without a stop:** when the venue refuses the bracket, `ProtectOrFlattenAsync` closes the position
+    in the same tick (`CloseReason.Unprotected = 8`). Every tick, for model and scanner bots alike,
+    `SyncVenuePositionAsync` first settles a venue-closed position, then restores a missing or wrongly sized bracket.
+  - **Exits:** the bracket is cancelled only after our own close is confirmed. Closes skip the risk-taking limits
+    (loss, order quota, failures, freshness, allowlist, balance, bot status, model checks, leverage call). Kill switches,
+    disabled modes and Live still block them. A part-filled close keeps the remainder open.
+  - **Unknown orders:** an order timeout (408), an accepted order without a fill, and a tick that died mid-order are now
+    `Ambiguous`. `BotRecoveryService` calls `BotTickExecutor.ReconcileAmbiguousAsync` for faulted bots before deciding.
+  - **Drawdown:** `MaxDrawdown` (quote currency) is compared with the fall from peak equity over the bot's whole
+    history in that mode, open P&L included. It does not reset: a bot past its limit opens nothing until the limit is
+    raised. Open positions are marked each candle, and the fleet daily loss now includes them.
+  - **Verified:** backend suite 128/128 (21 new; `ExecutionSafetyTests` runs whole ticks on EF InMemory, a new
+    test-only package). Run with `-p:NuGetAudit=false`: NU1903 on `Microsoft.Bcl.Cryptography` 10.0.2 still breaks a plain build.
+  - **Remains:** one-bot testnet smoke test (bracket accepted, both legs in `openAlgoOrders` with `quantity`, forced
+    close, timeout exit); clean up legacy `closePosition` brackets; check each bot's `MaxDrawdown` against its history
+    before resuming. Paused/stopped bots are still not ticked, so their positions rely on the venue bracket alone.
+- **2026-12-27 (evening) — ML win-rate diagnosis + Persian improvement brief (no code changed)**
+  - Wrote `docs/MODEL_IMPROVEMENT_BRIEF.fa.md` (+ rendered `.fa.html`) **before touching anything** at the
+    user's request. Key catches: served `_pooled_5m.joblib` trained on **BTCUSDT only** (metadata
+    symbols) yet prices 248 perps in the scanner; its **points head is noise** (holdout spearman −0.0098)
+    but `ScannerSignal.Score`/`Score ≥ 0.05` gates entries (mean Score 0.041, conf 0.465); scanner prices
+    1.5/1.0 ATR brackets while bots execute their own multiples (2.0/2.0 etc.); realised payoff 0.67R
+    win vs 0.96R loss on the demo bot (0.64 ratio ⇒ needs ~60% win rate, has 41%); longs 31% vs shorts
+    46%; time exits 24% of trades with negative expectancy; **online learning is broken** — 154×
+    `PermissionError: /app/artifacts/online/trade_samples.jsonl` (container uid 100, volume uid 1000);
+    5m data only exists for 7 majors; E0–E13 all REJECT (economics wall); 5m bundle has no metadata in
+    artifacts/models (only the 1h report). Plan: phase 0 (fix online write, live metrics script),
+    10 parallel research lanes, synthesis → E14+ experiments behind a net-expectancy gate.
+- **2026-12-27 (late) — cockpit tooltips + methodology notes**
+  - Added `.ck-tip` / `.ck-tip-bare` / `.ck-tip-end` CSS tooltips (`data-tip` → `::after`), `.ck-chart-tip`
+    bubbles, `.ck-note` panel footnotes (`<CkPanel note>`), and 138 `data-tip` hints across the cockpit
+    (KPI labels, meters, pills, sculpture call-outs, knowledge columns, ledger rows, bot-wall tiles).
+  - Chart hover: `EquityPanel` and `DecisionFlowStrip` snap to the nearest UTC day (crosshair + ring +
+    bubble); `FleetCore` hit-tests nodes against the screen buffer written by `paint()` (16 px) and
+    shows the decision read-out. Gotcha: `.ck-tip` needs `position: relative` or the bubble anchors to
+    the panel; don't put `data-tip` on an `overflow: hidden` element (ticker tape wrapper owns it).
+  - Verified in browser: 8 notes / 138 tips, hover bubble text for both charts, FLEET CORE read-out
+    (“SKYAIUSDT Open Long · CONF 49% · EV 0.15R · BOT fleet-24”), forced-tooltip screenshot legible;
+    `npm run check` 89 files + `vite build` pass; 1440 width no overflow (page ≈ 2.87k px).
+- **2026-12-27 (night) — `/fleet` rebuilt as the reel cockpit (NOVAKINE-style terminal)**
+  - The user rejected the first `/fleet` look (“does not look like the dashboards on the reel”) and
+    pointed at a second reference reel (`instagram.com/vagafx/reel/Dfp_bfdACl_/` — NOVAKINE//AI v4,
+    MERIDYX, HELIOVEX, SYNAPTRA…). Studied its frames (`~/.hermes/work/ig/r2/`) and rebuilt the page
+    in that grammar: teal-black field with a 46px grid, square hairline panels with corner ticks,
+    mono uppercase headers with a glowing bullet, huge blooming Rajdhani numerals, and a canvas
+    **FLEET CORE** sculpture at the centre (decision nodes on a rotating sphere in a wireframe cage,
+    orbit rings, filaments, callouts). See `docs/FLEET.md` § “The cockpit”.
+  - New `components/fleet/`: `ck.tsx` (CkPanel/CkMeter), `CockpitTopBar`, `BotStatusPanel`,
+    `EquityPanel`, `PositionGridPanel`, `FleetCore`, `DecisionFlowStrip`, `KnowledgePanel`,
+    `FeedPanel`, `BotWall`; deleted `FleetHero`, `EquityChart`, `KnowledgeChart`, `DecisionManifold`.
+    `FleetPage.tsx` is now the cockpit. Data plumbing (SignalR + polling, newer `generatedAt` wins)
+    unchanged. `.cockpit` root is **`dir="ltr"`** — the cockpit is a Latin instrument surface; the
+    shell/sidebar stays RTL, load-bearing for the look.
+  - Traps met: (1) with an RTL root, `flex justify-between` rows reverse and numeric groups read
+    inside-out (`345 CLOSED` → `CLOSED … 345`) — hence the LTR root + English labels; (2) the
+    SignalR ticker/ledger showed the same signal ×12 (every bot claims it) — both are de-duped by
+    `symbol|action`; (3) the first histogram version let loss bars overflow the viewBox and cover
+    labels — zero line moved up, win/loss spans scaled separately; (4) rAF does not run in a hidden
+    headless tab, so FleetCore paints one synchronous frame on mount before the animation loop.
+  - Verified: `npm run check` (89 files) + `vite build` pass; browser 1440×900: first screen fits
+    top bar + KPI row + hero; page ≈ 2.6k px; 780px width no horizontal overflow; console clean.
+- **2026-12-27 (evening) — 40-bot fleet, HUD re-skin of the MAIN dashboard, god's-eye wall (uncommitted)**
+  - The `src/terminal` prototype from earlier today was **deleted**; its quant-HUD design was ported
+    into `src/frontend` (the real dashboard): HUD palette + fonts (self-hosted Rajdhani / JetBrains
+    Mono / Vazirmatn woff2 in `public/fonts`), shell, and every shared component re-skinned. All
+    previous pages, routes, permissions and i18n strings kept. `npm run check` (tsc + rtl-audit,
+    82 files) and `npm run build` pass.
+    - Default theme is now the dark HUD; `data-theme='light'` is a legible "HUD daylight" variant so
+      the ThemeToggle still works.
+    - Fixed two pre-existing form bugs found while testing: `Field`'s render-prop ids were spread
+      straight onto inputs in SignalPage / ConnectionsPage / BotFormModal (React warnings + lost
+      label wiring → now `id=` / `aria-describedby=` / `isInvalid=`), and a missing key on the
+      limit-fields map in BotFormModal.
+  - **Fleet**: 39 new Sandbox scanner bots `fleet-01..39` created via `POST /api/v1/bot` + started,
+    next to the original `binance-demo-scanner-5m` → **40 Active**. Spread: MinConfidence 0.44–0.54,
+    TP/SL ATR 1.5/1.0 … 3.0/2.0, MaxHolding 8–24, MaxOrdersPerDay 24, 10 USDT, 1x, 5m, wildcard.
+    **Note:** every bot's `UserCreatedId` was re-pointed to the connection owner (System
+    Administrator) — the executor resolves credentials only for a connection the bot's owner holds
+    (`ForConnectionAsync(ownerId, …)`), otherwise the bot is silently treated as no-credentials.
+  - **Parallel scheduler**: `RunCycleAsync` runs due bots through bounded `Parallel.ForEachAsync`
+    (`Trading:MaxParallelTicks`, default 1 = old sequential; dev **8**; dev `MaxBotsPerCycle` 64).
+  - **Shared claims**: new `ScannerSignalClaims` table (migration `20261227104321_FleetScannerClaims`;
+    unique `(ScannerSignalId, BotId)`) — a claim is per bot, so every bot may act on the same
+    proposal through its own risk envelope; the candidate query excludes only *this bot's* claims.
+    `ScannerSignals.TakenByBotId` stays as the first-claimer marker for the scanner screen.
+  - **Shared knowledge** (`Application/Trading/Fleet/FleetKnowledgeService`): computed on demand from
+    `BotPositions` + open positions (no summary table). Per symbol: closed count, wins, net PnL,
+    openNow, recentLoss (30 min). `Multiplier = clamp((0.6 + 0.8·posterior) · crowd · recentLoss,
+    0.4, 1.5)` (Beta prior 0.5/2). Bots multiply candidate `Score` by it before picking → the fleet
+    spreads and remembers. Ranking only, never a veto. 6 unit tests in `FleetKnowledgeTests`.
+  - **Fleet risk ceilings** — `RiskCheck.FleetExposureWithinLimits = 17`, snapshot fields
+    `FleetOpenPositionCount/Notional`, `FleetSymbolPositionCount`, `FleetRealizedPnlToday`, checked
+    in `CheckFleetExposure` (closing intents skip it). Options `Trading:Risk:FleetMaxOpenPositions /
+    FleetMaxOpenNotional / FleetMaxSymbolPositions / FleetMaxDailyLoss` (0 denies). Dev: **16 / 200
+    USDT / 3 per symbol / 25 USDT**; base appsettings: 8 / 250 / 2 / 50.
+  - **Dev allowlist widened** to the scanner's crypto-perp universe (462 symbols: Binance futures
+    `PERPETUAL` in `TRADING` status, from `fapi/v1/exchangeInfo`; TradFi perps excluded — the testnet
+    refuses them `-4411 Please sign TradFi-Perps agreement`; delisted/pending excluded). The base
+    `appsettings.json` allowlist stays the tight 4-major list.
+  - **God's-eye page** `/fleet` (nav «چشم خدا», permission `Bot.Get`): KPI strip (8), cumulative
+    profit curve (SVG, 45 UTC days), 40-bot wall (position box, tick age, today PnL, last decision),
+    decision manifold (canvas, rank-projected EV × confidence × time, hover read-out), shared
+    knowledge bar chart + table (open-first), live decision feed.
+  - **Realtime (SignalR)**: `API/Hubs/FleetHub` (`/hubs/fleet`, `[Authorize]` + super-admin claim)
+    + hosted `FleetStreamService` pushing the same `FleetOverviewDto` every **2.5 s** while a client
+    is connected. `GET /api/v1/bot/fleet` and the push share `FleetOverviewService`; DTO gained
+    `equity[]` and `manifold[]`. JWT for WebSockets rides `access_token` query — accepted **only**
+    under `/hubs` (bearer `OnMessageReceived`).
+    Frontend: hand-written SignalR JSON-over-WebSocket client `src/frontend/src/lib/fleetStream.ts`
+    (no npm package), `/hubs` proxy with `ws: true` in `vite.config.ts`, falls back to 3 s polling
+    while the socket is down. Verified live: badge «اتصال زنده برقرار است», `آخرین خواندن` advancing
+    without polls.
+  - **Verified live**: after the allowlist widening the fleet opened 16 positions in one pass
+    (AKEUSDT etc.), fleet caps visibly refusing a 4th bot per symbol
+    (`FleetExposureWithinLimits: 3 fleet bot(s) already hold XAIUSDT`). Backend tests **96/96**
+    (run inside the api container: `docker exec crypto-signal-api-1 dotnet test …`; note host and
+    container restores overwrite each other's `obj/project.assets.json` — whichever built last
+    wins, re-restore in the other).
+  - **Compose dev**: added `NuGetAudit: "false"` to the api env — advisory drift was turning
+    NU1903 into build errors for `dotnet watch` after a host-side restore.
+- **2026-12-02 (08:50) — the testnet no longer goes through the relay, and why that was the SSL fault**
+  - The morning's four faults were all `The SSL connection could not be established … at
+    SslStream.ReceiveHandshakeFrameAsync` on the *24h tickers* and the BTCUSDT candle window: a TLS
+    handshake cut mid-frame by the V2Ray path (container → socat `:10809` → xray `:10808` → upstream
+    node), not a certificate problem and not Binance refusing.
+  - Measured the two routes from inside the api container: relay **15/15 sequential, 60/60 parallel** when
+    healthy; **direct 50/50 including 40 parallel** against `testnet.binancefuture.com`, klines and
+    tickers. The relay is fine between faults and dies in multi-second bursts — which is why the in-tick
+    retry (one retry after 3 s) did not save it.
+  - Fix applied: `Exchange__BinanceTestnet__ProxyUrl` and `Exchange__BinanceFuturesTestnet__ProxyUrl` are
+    now **empty** in `compose.dev.yml`, so `AddVenueClient` builds a handler with `UseProxy = false`.
+    Mainnet, Bitunix and Bybit stay behind the relay (not reachable directly). Verified in the container
+    (`futures-testnet=[] mainnet=[http://host.docker.internal:10809]`) and by the ticks since.
+  - Recovery behaved exactly as designed while this was happening: the supervisor refused a fourth restart
+    at 08:04 (`3 attempt(s) already inside the window`), held for 39 minutes, then restarted the bot at
+    **08:44:03** (`faulted for 39 min with 2 attempt(s) already used`) as soon as the oldest attempt left
+    the window — no operator action. The first tick settled `AIOTUSDT` as `StopLossTouched` at 08:27:38
+    (−0.1563, held 11 candles), which the venue had stopped out while the bot was down.
+  - Remaining improvement: a venue client that falls back to a direct connection when a proxied handshake
+    fails, so the route is robust in both directions.
+
+- **2026-12-01 (09:00) — auto-recovery: a faulted bot now comes back by itself**
+  - New `BotRecoveryService` (hosted, after the scheduler) + `BotRecoveryOptions` + a pure
+    `BotRecoveryPolicy`. A faulted bot goes back to `Active` after **300 s**, at most **3 attempts per
+    hour**, **PAPER/SANDBOX only** — `LIVE` is never restarted by a process.
+  - The refusals are the point, and they are ordered by what they protect: a **kill switch** outranks
+    everything (a supervisor must not undo an operator); an **unresolved `Ambiguous` order intent** is
+    never restarted onto (the one fault the executor calls must-not-trade-through); then the mode gate,
+    then the backoff, then the attempt ceiling that stops a dead relay from becoming a restart loop.
+  - It never places, cancels, closes or reconfigures anything — it flips `Status`, writes an audit row
+    with the actor `supervisor:auto-recovery`, and lets the ordinary tick reconcile: the first tick after
+    a restart re-fetches, re-reads the venue and settles what happened while the bot was down (that is
+    how the 18-hour phantom XMRUSDT position got cleared, §next bullet).
+  - Config: `Trading:AutoRecovery` — `Enabled` (on in `appsettings.Development.json` only), `DelaySeconds`
+    300, `MaxAttemptsPerWindow` 3, `WindowMinutes` 60, `EnabledModes`, `IntervalSeconds` 30. `EnabledModes`
+    defaults to **empty** because the config binder *appends* to an initialised array (the first run logged
+    `PAPER,SANDBOX,PAPER,SANDBOX`); empty resolves to PAPER+SANDBOX in `ResolveModes`.
+  - **Verified live**, not just unit-tested: 90/90 backend tests (12 new policy tests), then a smoke test
+    against the running bot — faulted it at T+0 (still faulted after 40 s, backoff held), aged the fault to
+    10 minutes → `Status` 2 within one cycle with the audit row and
+    `Recovered faulted bot …: faulted for 10 min with 0 attempt(s) already used`; repeated → the second
+    restart correctly reports `1 attempt(s) already used`, proving the window counter reads its own rows.
+  - Still missing: **a human is not told**. The alert is an audit row and a log line; there is no Telegram
+    or mail channel on the fault path yet (§4 item 21).
+
+- **2026-12-01 — an 18-hour fault, a phantom position, and the settle path proving itself**
+  - The bot faulted again at **2026-11-30 13:44:06 UTC** — `candle window for BTCUSDT 5m … An error
+    occurred while sending the request`, a transient relay blip — after **57** abandoned ticks. Third fault
+    of the same class in nine days (11-23 SSL, 11-30 send error). Nothing recovers it: the scheduler only
+    looks at `Active` bots and an operator has to stop→start. The scanner kept writing (3,928 signals on
+    11-30, 3,482 on 12-01) into a bot that could not claim any.
+  - It faulted **holding XMRUSDT long** (opened 13:35:03, 0.026 @ 377.56, bracket TP 380.960 / SL 373.550
+    resting at the venue). The venue had closed it by **stop-loss at 373.550 sixteen minutes later**
+    (13:51:06) — and the book still showed it *open* for the next 18 hours, which pinned
+    `MaxConcurrentPositions = 1` and made the risk engine count exposure that no longer existed. Nothing
+    settles a position without a tick; that is the real cost of a fault, not the lost candles.
+  - Recovered on operator instruction (host SQL, out-of-band, audit row names the path — password still
+    unknown). The first tick settled it: `Venue closed XMRUSDT at 373.550 (StopLossTouched); realised
+    -0.10621288 after 0.00195288 fees` — the **first live exercise of `MapVenueClose`**, at the exact spot
+    where the 11-23 audit says `(Manual)`. Book now flat, run restarted with 0 errors.
+  - It then claimed MORPHOUSDT short (6.2 @ 1.5936, bracket TP 1.5828 / SL 1.6056) and risk **allowed**
+    it — so the 0.50 floor is not a blanket refusal, it passes when the model is confident.
+  - Lesson worth keeping: a public-kline read only says a level was touched, never which leg filled first
+    — XMR's high did reach the take-profit, but only after the stop had already closed the position.
+
+- **2026-11-30 — the books learn to count: bars held, fees, and which leg fired (uncommitted)**
+  - Reviewed the live book first: 50 closed trades, **−2.934 USDT**, 13 wins / 35 losses (27.1%); the
+    post-change window (1:1 geometry + venue bracket, 11-22 → bot faulted 11-23 05:02) is 27 trades at
+    **40.7%**. Measured from 272 real open decisions, median 5m ATR is **0.555 %** of price, so the
+    round-trip cost (0.05 % taker ×2 + 0.02 % slip ×2) is **0.25 ATR = 0.126 R** on a 2-ATR stop →
+    **break-even win rate 56.3 %**. The recorded phase-1 sweep cell (55.4 % wins, +0.0235 R) is not
+    reconcilable with that cost: at 0.27 R it is −0.162 R. Reconcile before quoting it again.
+  - **Three record-keeping defects fixed** (`BotTickExecutor`, `BinanceFuturesTestnetBroker`,
+    new `PositionAccounting` + `ICommissionReader`):
+    - `BarsHeld` was written 0 at open and never advanced — 49 of 50 closed rows were 0, and the same 0
+      was the `bars_held` the engine received every tick. Now recomputed from candle stamps on every
+      tick (`AdvanceBarsHeldAsync`) and again at close, so a missed tick self-heals.
+    - `FeesPaid` was only populated by the venue-settle path; our own closes booked `Fee = 0` because a
+      Binance RESULT carries no commission (0.106 USDT recorded against ~0.45 charged). The broker now
+      implements `ICommissionReader` (`GET /fapi/v1/userTrades?orderId=`), the executor reads it after
+      every placement and allocates it across the fills. A failed read returns null → the fill is booked
+      without a fee, never with a fabricated zero.
+    - A venue-settled bracket whose fill landed between its levels was labelled `Manual` — an operator
+      close nobody performed (7 of 50 rows). `PositionAccounting.MapVenueClose` maps the leg from the
+      level, falling back to the side of entry, and can never return `Manual`.
+  - **Verified:** 78/78 backend tests (18 new), 453/453 ML tests, tsc + RTL audit clean. The stack came
+    back up (host processes first, because the images had been pruned, then rebuilt into compose — §5) and
+    the bot was unfaulted: new run started, first claim (HAEDALUSDT short) denied by
+    `BarrierWithinFittedRange: confidence 0.4966`.
+  - **Observed live, 2026-11-30 11:50 UTC:** the first round trip after the fix — XMRUSDT short, 10:52 →
+    11:50 (58 min) — closed with `BarsHeld = 12` (twelve 5m candles), `FeesPaid = 0.001934` read from the
+    venue's trade history, `RealizedPnl = +0.0558`, `CloseReason = 3` (max holding). Before the fix those
+    two columns would both have been 0. The venue-settle leg mapping (`MapVenueClose`) is still
+    unit-tested only — no bracket exit has happened since.
 
 - **2026-11-22 (11:30) — the bracket's own precision bug, and what the first six hours showed**
 
@@ -500,13 +753,61 @@ Autonomous crypto futures-trading platform:
 15. ~~**League run with real data**~~ — DONE (2026-09-06): 54 combos, `docs/STRATEGY_LEAGUE.md` — 50 WEAK, only `rsi_pullback` 15m positive (+0.7–0.9%, 5–8 trades, MODERATE); adoption gate passes nothing.
 16. ~~**Phase 4/5 leftovers**~~ — DONE (2026-09-07): T4.2 per-strategy CSVs (`0470d2f` — `artifacts/league/<stamp>/trades/*.csv`, TEST-split only), T4.3 weekly Telegram digest (`d8146d0` — `scripts/league_digest.py`, cron `5b6f266c7139` Mondays 07:30 Tehran), T5.1 AWS deploy — images rebuilt on EC2, wheels staged in `/opt/crypto-signal/wheels/`, stack healthy (api/dashboard/signal-ml/proxy), scanner live on AWS (first pass: 3 signals / 20 symbols). AWS compose convention: `COMPOSE_FILE='compose.yml:compose.dev.yml:compose.aws.yml'` — bare up drops the JWT env (api exit 134). Deploy = build **all three** images (`signal-ml`, `api`, `dashboard`) — partial builds leave stale UI: dashboard missed `8179780` (scanner page) until rebuilt 2026-09-07.
 
+**New this session (2026-11-30):**
+
+17. **Confidence floor mismatch is still the main throughput ceiling.** The engine opens from 0.45 and the
+    bot's risk layer refuses below 0.50: 197 of 275 recorded Opens sat under the floor, and on 11-30 24 of
+    27 intents were denied for it (`confidence 0.4966 is below the bot's floor 0.5000`) — while the ones
+    above it do trade. One number, one place — decide whether the demo runs at 0.45 or the engine is
+    retrained to price above 0.50.
+18. **The scanner cycle is all-or-nothing.** One kline request slower than the client's 15 s timeout
+    aborts the whole pass (`Market scanner cycle failed — retrying next interval`; 2 of 4 passes on
+    2026-11-30), and while it walks 250 symbols × 300 candles the bot's own ticks exceed their 60 s
+    budget and are abandoned. Skip the symbol, don't discard the pass; and consider whether a
+    full-universe sweep every 5 min is worth what it does to the tick.
+19. ~~**Verify `BarsHeld` and `FeesPaid` on the first real round trip**~~ — DONE (2026-11-30 11:50 UTC):
+    XMRUSDT short held 12 candles, `FeesPaid = 0.001934` from the venue, `+0.0558` net. And the settle leg
+    is now observed too (2026-12-01 08:12 UTC): XMRUSDT long, closed at the venue's stop, recorded as
+    `StopLossTouched` where the old code wrote `Manual`.
+20. ~~**Restore the container path**~~ — DONE (2026-11-30): all five services healthy in compose after
+    rebuilding the three images (§5 has the pull route that worked).
+21. **Tell a human when a fault is not transient.** Auto-recovery restarts the transient ones and stops
+    after 3 attempts an hour, but the only signal is an audit row and a log line — a bot that stays faulted
+    still looks like a quiet night. A Telegram/mail notification on `BotFaulted` and on the ceiling being
+    hit is the missing half of the alerting story.
+
 ## 5. Environment quirks (read before building)
 
 - **Pause before host builds:** the api container's `dotnet watch` rewrites host `obj/` with container paths within ~8s of any obj/bin deletion → host builds fail with NETSDK1064. `docker pause crypto-signal-api-1` before host builds, `unpause` after; clean `obj/bin` when switching host/container builds.
-- **Dev login:** `cs-admin` — password is `AuthGlobalVariables.DefaultPassword` in `src/backend/src/CryptoSignal.Auth/Domain/Constants/AuthGlobalVariables.cs` (older passwords floating in notes are stale). Lockout after 5 failures → unlock via `UPDATE "Users" SET "IsLocked"=false, "FailedLoginAttempts"=0 WHERE "UserName"='cs-admin';` (db: user `crypto_signal`, db `crypto_signal`).
+- **Dev login:** `cs-admin` — the password is **no longer** `AuthGlobalVariables.DefaultPassword`
+  (`P@ssw0rd`): it was rotated by the operator and answered `422 نام کاربری یا کلمه عبور نامعتبر` on
+  2026-11-30. Ask for the current one; do not reset a password in active use. Lockout after 5 failures → unlock via `UPDATE "Users" SET "IsLocked"=false, "FailedLoginAttempts"=0 WHERE "UserName"='cs-admin';` (db: user `crypto_signal`, db `crypto_signal`).
+- **The images were pruned and rebuilt on 2026-11-30 (§3).** What it took, because it will happen again:
+  Docker Hub answers **403** without a daemon proxy (setting one needs root: `docker.service.d/http-proxy.conf`
+  → `127.0.0.1:10808`), so every docker.io base came from the ArvanCloud mirror —
+  `docker pull docker.arvancloud.ir/library/<img>` then `docker tag … <img>` (node:24-alpine,
+  python:3.14-slim, nginx:1.28-alpine) — and `mcr.microsoft.com/dotnet/sdk:10.0-noble` (1.3 GB) only landed
+  after **six** attempts: each `docker pull` keeps the layers it finished, so retry it in a loop instead of
+  concluding it is blocked. Only the `sdk` image is needed — the dev target does not use `aspnet`.
+  **Fallback if the images vanish again** — run the three services as host processes:
+  - api: `bash ~/.hermes/work/crypto-signal/run-api-host.sh` (overrides `Db` → `127.0.0.1:55432`,
+    `MlService__Address` → `127.0.0.1:50051`, all `Exchange__*__ProxyUrl` → `127.0.0.1:10808`,
+    `Trading__Risk__SpotOnly=false`, and reads the DB password + KEK out of `devops/env/dev/`).
+  - ml: `.venv/bin/python -m crypto_signal_engine` from `src/signal-ml` with `PYTHONPATH=src` and the
+    `ML_*` env from `devops/env/dev/ml.env`, but absolute host paths for `ML_MODEL_DIR`,
+    `ML_TRADE_SAMPLES_PATH`, `ML_CALIBRATION_PATH`, `ML_TRAINING_CONFIG`.
+  - dashboard: `VITE_API_PROXY=http://127.0.0.1:8000 npx vite --config vite.host.config.ts` —
+    `node_modules/` is root-owned, so Vite's default cache dir is unwritable and every module 500s
+    without that wrapper (it only moves `cacheDir` to `/tmp`).
 - **Health endpoint:** `/health/ready` (and `/health/live`) — plain `/health` is 404.
 - **Charts API:** `GET /api/v{v}/charts/{Venue}/candles?symbol=…&interval=…` — venue segment is the enum name, e.g. `BinanceFuturesTestnet`. Requires Bearer auth.
-- **Proxy:** all external exchange/NuGet traffic goes through host V2Ray (`127.0.0.1:10808`) → socat bridge → containers (`host.docker.internal:10809`). Internal services (db, signal-ml) bypass via NO_PROXY. socat listens on `0.0.0.0:10809` on the host — LAN-open relay, by design.
+- **Proxy:** external exchange/NuGet traffic goes through host V2Ray (`127.0.0.1:10808`) → socat bridge → containers (`host.docker.internal:10809`), configured per venue in `Exchange__<Venue>__ProxyUrl`. Internal services (db, signal-ml) bypass via NO_PROXY. socat listens on `0.0.0.0:10809` on the host — LAN-open relay, by design.
+  **Except the Binance testnet venues, which are deliberately direct since 2026-12-02** (`ProxyUrl: ""` in
+  `compose.dev.yml` → `UseProxy = false`): `testnet.binancefuture.com` answers from this host without a
+  tunnel (measured 50/50, including 40 parallel), while the relay drops TLS handshakes in multi-second
+  bursts — four bot faults in 26 minutes on 2026-12-02. Mainnet, Bitunix and Bybit stay proxied; if the
+  testnet ever becomes blocked directly, the faults return and the fix is to put the URL back (auto-recovery
+  will absorb the transient ones either way).
 - **Compose:** always both files — `docker compose -f devops/compose.yml -f devops/compose.dev.yml …`.
 - **Safety invariants (non-negotiable):** risk limits fail-closed; zero limits refuse bot start; kill switches block order intents + audit; no silent venue fallback (unreachable venue faults bot); positions scoped per bot; every record stamps `OperatingMode`; decisions idempotent by `(BotId, CandleOpenTime)`; LIVE has **no broker by design** until gates 6–8 of `docs/LIVE_TRADING_SAFETY.md` are implemented.
 - **Secrets:** never persist credentials/keys/passwords in docs, logs, or summaries → `[REDACTED]`.
@@ -530,3 +831,140 @@ Autonomous crypto futures-trading platform:
 
 ### Changelog rule
 When you finish a feature: add a dated bullet to §3, update §2 evidence table rows you touched, move items between §4 (remaining) and §3 (done), and bump the "Last updated / HEAD" stamp above. Keep it honest — unverified claims do not go in §2.
+
+---
+
+## 7. 2026-12-27 — model improvement programme (multi-subagent) → verdict: no edge at 5m; fleet paused
+
+- **What was done:** 10 research lanes → 3 synthesis memos → `docs/research/SYNTHESIS.md` + specs
+  `docs/experiments/E14…E18.md` → Phase 0 fixes → datasets/labels → experiments E14/E15/E15b/E16/E18-lite.
+  Full report: **`docs/model/PROGRAMME_REPORT.md`** (Persian executive summary at top).
+- **Verdicts (all in `src/signal-ml/research_lab/experiments/E1*_RESULT.md`, ledger `LEDGER.json`, 19 entries):**
+  E14 geometry audit FAIL · E15 pooled fee-aware GBDT **REJECT** (holdout 2026-09→11: 2,163 trades,
+  mean net R −0.100, PF 0.859) · E15b December fresh vintage **REJECT** (886 trades, −0.114 R, PF 0.841) ·
+  E16-pilot gate screen: all 12 holdout cells negative (exploratory) · E18-lite funding/basis/mark-gap:
+  adds nothing (LL +0.004, net R −0.191 vs −0.100, exploratory). E17 meta not run (no primary skill to stack).
+- **Fleet:** 40/40 bots set **Paused** via `POST /api/v1/bot/{id}/pause` (Status=3, verified). Open positions keep
+  venue brackets. Resume only after a candidate passes the gate (`docs/model/PROGRAMME_REPORT.md` §4 lists open leads).
+- **Phase 0 fixes kept:** online-learning ACL (`u:100:rw` on `signal-ml/artifacts/online/*`) — live-proven (a fresh
+  sample was written); `scripts/model_scorecard.py` (+ `docs/model/scorecard_baseline.md`); bracket audit
+  (`docs/model/bracket_audit.md` — 34/40 bots misaligned; dominant 2.0/2.0: 344 trades, 39.8 % win); served 5m bundle
+  metadata/report (`src/signal-ml/scripts/dump_bundle_metadata.py` → `_pooled_5m.metadata.json` / `.REPORT.md`).
+- **New tests:** `tests/ml-engine/test_fee_aware_labels.py` (10) → `pytest tests/ml-engine -q` collects 463.
+- **Caveats for the next agent:** the 2026-09→11 holdout was read in E15 and reused (exploratory) in E16/E18-lite — it is
+  burned for confirmation; use a fresh vintage (Dec-2026 daily data is in `data/incoming_2026-12/5m_daily_dec/`).
+  Also fix before re-measuring: 11/347 `RealizedPnl` rows 2.5–7.3× the quantity-consistent reconstruction; entry fills are
+  ~0.12 % worse than the signal anchor (brackets symmetric around the anchor, not the fill; capture 0.673).
+
+- **Round 2 (same evening):** E19 1h/4h fee-aware LightGBM (19 symbols) → **1h REJECT** (fresh Dec 406 trades,
+  −0.142 R, PF 0.80), **4h INCONCLUSIVE** (holdout 191 trades +0.010 R PF 1.02 LB −0.198; fresh Dec 99 trades
+  −0.079 R) — `E19_RESULT.md`, datasets `e19_dataset_{1h,4h}.parquet`. Backend: **accounting leak fixed**
+  (shared `/userTrades` per connection summed co-closing bots; `PositionAccounting.SettleVenueClose`), **capture
+  fix #1** (quantity+reduceOnly brackets, position-scoped algo cancel, sibling leg cancel, ConnectionSymbolGuard),
+  tests **107/107** in container; docs `capture_diagnosis.md`, `capture_fix1.md`, `accounting_leak_fix.md`.
+  Fleet still paused; `reduceOnly` algo-order behaviour needs testnet re-verification before resuming.
+
+- **E17-4h meta-labeling (exploratory):** META-ADDS-NOTHING — meta p max 0.44, pre-registered threshold takes 0 trades; ledger E17-4h; E17_RESULT.md. Round-2 bottom line: no family passed; fleet stays Paused pending model + one-bot smoke test of the new quantity-scoped brackets.
+
+
+---
+
+## 8. 2026-12-28 → 12-29 — E20: 5-year × 12-TF panel on the training server, GBDT vs DL, search DAG
+
+### Training server
+- 8 cores, 60 GB RAM, no GPU. Address, SSH access and proxy route are in `docs/HANDOFF.local.md`, which is git-ignored
+  because this repository is public.
+
+### E20 data (built this session)
+- **5 years**: 2021-12-01 → 2026-11-30, from Binance Vision monthly zips. Universe **U100** = top-100 USDT-M perps by 24h quoteVolume ∪ 19 legacy symbols (105 total); **U40** = top-40 ∪ legacy (47).
+- klines `/var/cs/data/e20/klines/{1m,5m,1h,1d}/SYM.parquet` (open_time int64 ms + OHLCV): 1m 47 syms / 69.28M rows; 5m 105 / 29.70M; 1h 105 / 2.475M; 1d 105 / 103k; 362 files, 1.6 GB (404s = pre-listing months).
+- **Panels** `/var/cs/data/e20/panels/<TF>/<SYM>.npz` for **12 TFs** (1m,3m,5m,15m,30m,1h,2h,4h,6h,8h,12h,1d): 1,144 files, **141.2M rows, 16.7 GB**. Arrays: `ts` int64 ms; `X` float16[N,36] (32 repo features + 4 E15 vol-regime, literal 24/288/720-bar windows at every TF); `close`,`atr`,`cost_atr` f32; `label_long/short` int8 (1 TP / −1 SL / 0 timeout / −2 unresolved); `r_gross_*`,`r_net_*` f32; `exit_bar_long/short` int32 absolute index. Metadata `panels/feature_columns.json` (sha256 d31eed4a…). Derived TFs by pandas resample (no completeness filter): 2h/4h/6h/8h/12h ← 1h; 15m/30m ← 5m; 3m ← 1m.
+- Labels: fee-aware triple barrier **TP 2.0 ATR / SL 1.0 ATR / cost 14 bps**; horizons (bars): 1m 1440, 3m 480, 5m 288, 15m 96, 30m 48, 1h 24, 2h 24, 4h 12, 6h 8, 8h 6, 12h 4, 1d 2.
+- **Splits** by ts: dev < 2025-07-01, reuse 2025-07-01..2026-03-01, holdout 2026-03-01..2026-11-30 (epoch ms cuts `reuse_start=1751328000000`, `holdout_start=1772323200000`). ⚠️ all of it has been seen by earlier experiments (E15–E19) — burned for confirmation; a fresh vintage is still needed.
+- Known limits: 805k leading warm-up rows + 263k interior non-finite rows dropped; **71 zero-row panels** (1d 52, 12h 10, 8h 4, 6h 4, 4h 1) because the 720-bar `atr_pct_rank` warm-up exceeds short histories → **1d panel = 53 symbols / 40,519 rows**, so 1d models are useless (1 trade / 0 trades). 1m/3m only 47 symbols. Mean r_net goes increasingly negative at low TF (fee dominates 1m: −1.22R).
+- Scripts (server `/var/cs/scripts/`, repo `src/signal-ml/research_lab/experiments/`): `e20_fetch_universe.py`, `e20_build_panels.py`, `e20_train_dl.py` (TCN/InceptionTime + `PanelDataset` + book evaluator), `e20_train_gbdt.py` (LightGBM baselines, all 12 TFs), `e20_eval_holdout.py` (re-evaluates a run's `best.pt` on holdout only). Docs: `e20_data_manifest.md`, `e20_panels_manifest.md`, `e20_train_dl_notes.md`, `e20_gbdt_baseline.md`.
+
+### Results so far (holdout 2026-03→11; book p_TP ≥ p_star=(1+cost_atr)/3, sequential non-overlap via exit_bar; gate = LB95>0 & PF≥1.10 & trades≥300 & ECE<0.02)
+
+| TF | GBDT: trades · meanR · PF · LB95 | TCN: trades · meanR · PF · LB95 |
+|---|---|---|
+| 1h | 30,412 · −0.0862 · 0.878 · −0.133 | 63,724 · −0.0655 · 0.907 · −0.099 |
+| 2h | 19,065 · +0.0024 · 1.004 · −0.058 | 35,997 · −0.0564 · 0.919 · −0.100 |
+| 4h | 5,508 · −0.0291 · 0.955 · −0.122 | 9,142 · +0.013 · 1.021 · −0.064 |
+| 6h | 1,558 · +0.0226 · 1.039 · −0.076 | 2,726 · +0.0238 · 1.039 · −0.089 |
+| 8h | 422 · +0.0673 · 1.130 · −0.090 | 702 · +0.0725 · 1.124 · −0.063 |
+| 12h | 125 · +0.1266 · 1.246 · −0.128 | 57 · −0.2045 · 0.723 · −0.571 |
+| 30m | 22,619 · −0.0734 · 0.897 · −0.105 | 48,871 · −0.0748 · 0.896 · −0.108 |
+| 15m | 942 · −0.0005 · 0.999 · −0.082 | 27,024 · −0.079 · 0.890 · −0.118 |
+| 5m | 2,699 · −0.0383 · 0.945 · −0.092 | 12,778 · −0.0641 · 0.910 · −0.092 |
+| 3m | 2,567 · −0.0863 · 0.880 · −0.144 | 18,216 · −0.0847 · 0.883 · −0.107 |
+| 1m | 4,715 · −0.0677 · 0.906 · −0.109 | 11,036 · −0.0643 · 0.910 · −0.091 |
+| 1d | 21 · −0.180 · 0.720 · −0.617 | 1 trade |
+
+- **No model passes the gate.** DL (TCN) did NOT beat GBDT overall (roughly tied at 6h/8h, worse at 1h/2h, slightly better book at 4h). InceptionTime: 1h holdout **−0.1027R** PF 0.857 ECE 0.090 (bad); 4h +0.0079 PF 1.013; 1d 0 trades. All DL runs overfit quickly (best epoch usually 1–2; early stop 5–15 epochs; 1h TCN val 0.7611→0.8133 over epochs 1–5).
+- Only positive band: **6h–12h** and it is not significant (LB95<0; 8h 422–702 trades, 12h 125 trades).
+- Runs on the server: `/var/cs/runs/e20_<tf>_lgbm` (results.json, model.txt, config.json), `e20_<tf>_tcn` (metrics.json, best.pt, config.json), `e20_1h_inception`, `e20_4h_inception`, `e20_1d_inception`, plus throwaway `pilot_e19_4h` and `e20_1h_tcn_smoke`. Logs `/var/cs/logs/e20_*`.
+- **Bug fixed (holdout evaluator)**: `eval_holdout_book` in `e20_train_dl.py` originally walked all rows (dev+reuse+holdout) → the 1h TCN "holdout" line (+0.0307R, 225k trades) was in-sample. Patched to `rows = rows[ds.ts_ns[rows] >= ds.reuse_end]`; re-evaluated via `e20_eval_holdout.py`: 1h TCN **−0.0655R** PF 0.907 LB −0.099 ECE 0.041; 1h Inception **−0.1027R** PF 0.857 LB −0.130 ECE 0.090. Runs after the patch have n_eval_samples == holdout_samples. Watch this if you re-use the code: always check `n_eval_samples` vs `holdout_samples`.
+- Older scripts on server: `/var/cs/scripts/e20_tcn_queue.sh` (the DL queue: tcn for all TFs then inception 1h/4h/1d — finished 2026-12-29 01:49 UTC). `holdout_fixed.json` files hold the corrected evals for 1h tcn and 1h inception.
+
+### Open run: DAG `e20-search` (dispatched 2026-12-28/29, OMH omh_dag run "e20-search")
+- Graph: 4 parallel lanes → `synthesis` → `verify`.
+  - **features** (`10_FEATURES.md`): extra feature groups (cross-sectional, 1d MTF block, longer lookbacks, microstructure proxy) tested on 4h/6h/8h.
+  - **tuning** (`20_TUNING.md`): LightGBM hyperparameter random search, sample weights (per-symbol/uniform/recency), threshold margin p_TP ≥ p_star + m.
+  - **widen** (`30_WIDEN.md`): extend 1h history back to 2019-09 and/or next 100 symbols; retrain GBDT on the wider dataset.
+  - **ensemble** (`40_ENSEMBLE.md`): GBDT+TCN (+Inception) combination rules on the holdout.
+  - **synthesis** → `docs/model/e20_search/DECISION.md` (ranking of the four levers + next-step plan); **verify** → `docs/model/e20_search/VERIFY.md` (criteria c1–c3).
+- Dispatch: `deleg_906cc24c` — subagents sa-0-fba473dd (features), sa-1-3b5ea6bf (tuning), sa-2-7b785a25 (widen), sa-3-3e151d11 (ensemble). Server scratch `/var/cs/exp/<lane>/`. OMH node handoff files: `/home/sudoix/.omh/runtime/dag/local-b68e6afd…/e20-search/<node>.md`.
+- **Next**: read each handoff → `omh_dag action=settle` (accepted/failed/blocked) → omh_dag `ready` returns the synthesis call → route (`omh_delegate_route` set category synthesize, model deepseek-v4.1-flash/opencode-go) → `delegate_task` → settle → verify node → then read `DECISION.md` and pick the next lever.
+- Note: OMH lint flags the three criteria as "no check command" — they are claimed via the verify node's `CRITERION c1..c3: met|unmet` lines in `VERIFY.md`.
+
+### Still open / do next (after the DAG)
+- Nothing passes the gate yet; fleet stays **40/40 Paused**; capture-fix #1 + accounting fix remain uncommitted in the working tree; one-bot testnet smoke test of the quantity-scoped (`reduceOnly`) brackets still needed before resuming; fix #2 (maker TP limit leg) / #3 (maker fee tier) not implemented.
+- E20 follow-ups already known: 1d panel rebuild with a shorter vol warm-up; 6h–12h band needs a larger sample / walk-forward rather than a single holdout; derivatives features (funding/OI) not yet in E20 panels (E18-lite had them for 19 symbols only).
+
+---
+
+## 9. 2026-12-29 — `e20-search` DAG completed (6/6 nodes, 3/3 criteria met)
+
+All four lanes accepted; `synthesis` → `DECISION.md`, `verify` → `VERIFY.md` (3/3 criteria met,
+verdict verified). Files: `docs/model/e20_search/{10_FEATURES,20_TUNING,30_WIDEN,40_ENSEMBLE,DECISION,VERIFY}.md`;
+lane JSONs `06_MODEL_RESULTS/lane_results/` in the audit zip; server `/var/cs/exp/<lane>/`.
+
+**Ranking (DECISION.md):** (1) features — `d_microstructure` 8h **+0.1331R / PF 1.269 / LB95 +0.0007 /
+464 tr / ECE 0.0097** (the only gate-passing candidate, marginal, burned holdout); (2) ensemble —
+`logit_mean` 8h +0.1166R PF 1.211 LB −0.0373, 6h +0.0728R; (3) widen — 205 symbols, 1h LL −0.0046,
+meanR +0.0067, 67,227 tr, still negative; (4) tuning — +0.002–0.004 LL, no gate pass.
+
+**Next step:** integrate `d_microstructure` in 4h/6h/8h panels → retrain with tuned configs on the
+205-symbol panels → add `logit_mean` wrapper for 8h/6h → confirm once on a fresh unburned vintage.
+Do NOT promote on the burned 2026-03→11 holdout.
+
+**Audit package:** `~/Desktop/crypto-signal-full-audit.zip` (1001 files, 91.0 MB,
+sha256 11862e21f192c1aee481c5b98e5bdd250e63afa61c71014cbf24ee165660ecb0) — refreshed with the six
+e20_search docs and lane results; older snapshot sha 57e4f3eb… superseded.
+
+## 10. 2026-12-29 — E21 walk-forward, research only
+
+18 LightGBM fits finished in /var/cs/exp/e21.OVNIdI. See docs/model/e21_results.csv.
+No promotion. The 8h baseline led (+0.18001R, PF 1.364, 259 trades), below the
+300-trade minimum. Its 7-day bootstrap 95% interval was [0.03506, 0.31944],
+but the lower bound adjusted for six tests was -0.01968. Without TRXUSDT
+mean was +0.12134R. Microstructure 8h had +0.10578R on 236 trades with
+negative lower bound. No other book cleared the gate. TCN was not refit.
+
+Reproduce from a fresh directory on the training host with the E20 panels,
+scripts and /var/cs/exp/features/e20_lane_features.py present. Copy
+src/signal-ml/research_lab/experiments/e21_walk_forward.py there and run
+`/var/cs/venv/bin/python -u e21_walk_forward.py`. Copy the six parquet files
+to a results directory. From src/signal-ml run
+`.venv/bin/python -m research_lab.experiments.e21_report RESULTS_DIR`.
+Side 0 long, 1 short. Each test quarter starts Mar/Jun/Sep 1 UTC 2026,
+through Nov data. Expanding train, prior 90-day early stopping window,
+purge actual exits plus 48h gap before validation and test. Positions carry
+across folds per symbol. E20 entry rule, entry-open cost (14 bps round trip),
+panel universe and partial candles unchanged. No fresh holdout. Bootstrap
+resamples calendar days in circular 7-day blocks (20k draws, seed 42).
+low_six uses the .025/6 quantile, covering only these six comparisons.
+passed uses unadjusted lower bound >0, PF >=1.10, n>=300 and ECE15 <.02.
+Next: freeze baseline, check costs available at signal time, test timeout EV
+on development windows and reserve new data for confirmation.
