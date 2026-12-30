@@ -65,9 +65,21 @@ Autonomous crypto futures-trading platform:
   - **Fixed on the way:** bots ticking in parallel lost their tick when another had already stored the same candles.
   - **Verified:** backend 139, ML 487, frontend `npm run check`. In Docker, forty Paper bots opened forty different coins within
     two candles; a changed test book closed exactly the 4 affected positions and refilled them. Test bots were soft-deleted.
-  - **Not verified:** any order on the testnet, including whether it accepts the far bracket levels (long -80%/+200%,
-    short +100%/-90%). If it refuses, the bot closes the position at once and bars the coin for 7 days: check the first bot.
-  - **Next:** start one bot, check its bracket, then the rest. After ~90 days compare the shadow model with the book.
+  - **First testnet order, 2026-12-30 12:01 UTC:** `portfolio-01` bought 1.6 VVVUSDT at 36.085 (57.74 USDT, 0.05% fee) and
+    the venue accepted the far bracket (stop 7.229, take-profit 108.423). It held through an API restart and the next candle.
+  - **Fixed after it:** picking the coin took 47 s of the 60 s tick, because the testnet answers every per-symbol rules request
+    with all ~750 markets. Futures rules now come from one cached download, and the futures `notional` minimum is read
+    (it was 0). Backend 140 passed.
+  - **All forty bots, 12:07 UTC:** 40 different coins (22 long, 18 short, 1,148 USDT), every bracket placed, none refused,
+    coin picked in at most 2 s.
+  - **Not verified:** a daily rebalance on the testnet.
+  - **First page `/live`** (`LivePage.tsx`, `GET /api/v1/bot/portfolio/live`, polled every 3 s): net P&L of the sandbox
+    portfolio bots at live prices, curve against Bitcoin, one tile per bot, alerts, last events. `/` leads there; accounts
+    without `Bot.Get` go to `/overview`. Scanner bots are left out. **Funding is not in the P&L**: the platform does not record it.
+    `PortfolioEquityRecorder` stores a point every 5 minutes in `PortfolioEquityPoints` (new migration), never at old prices.
+  - **Dev API builds into `/tmp/artifacts`:** VS Code's C# extension restored packages into the shared `obj/` and stopped the
+    API from starting (2 minutes down on 2026-12-30, 12:16 UTC).
+  - **Next:** start the other 39, check them after the 00:12 UTC book. After ~90 days compare the shadow model with the book.
 - **2026-12-30 — Fundamental data sources reviewed (no download, no training)**
   - Report: `docs/research/lanes/L11_fundamental_sources.md`. No free source is both broad and point-in-time.
   - Free and testable: DefiLlama fees (at most 36-51% of our universe, backfilled, needs a reviewed ticker map). Strongest
