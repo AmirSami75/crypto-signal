@@ -5,6 +5,7 @@ using CryptoSignal.Api.API.Hubs;
 using CryptoSignal.Api.Application.Trading.Execution;
 using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.MarketData;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Adapter.Health;
 using CryptoSignal.Api.Adapter.Persistence.Contexts;
@@ -211,6 +212,7 @@ services
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 services.AddHostedService<FleetStreamService>();
+services.AddHostedService<PortfolioEquityRecorder>();
 
 // ── Auto-recovery ────────────────────────────────────────────────────────────
 // The scheduler only evaluates Active bots, so a fault is terminal until a human notices — which cost

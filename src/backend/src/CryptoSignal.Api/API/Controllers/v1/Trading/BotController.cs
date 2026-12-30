@@ -54,6 +54,7 @@ public class BotController(
     IBotAuditTrail audit,
     IFleetOverviewService fleetOverviews,
     IPortfolioBookReader portfolioBook,
+    IPortfolioLiveService portfolioLive,
     IOptions<TradingRiskOptions> risk) : BaseController
 {
     /// <summary>Bots, newest first, optionally filtered by mode, status or symbol.</summary>
@@ -176,6 +177,12 @@ public class BotController(
         var (book, problem) = await portfolioBook.ReadAsync(ct);
         return Ok(book ?? throw new NotFoundException($"سبد روزانه هنوز آماده نیست: {problem}"));
     }
+
+    /// <summary>What the portfolio bots hold and have earned at live prices. Read-only; the first page polls it.</summary>
+    [HttpGet("portfolio/live")]
+    [Permission(PermissionType.Get)]
+    public async Task<ApiResult<PortfolioLiveDto>> GetPortfolioLive(CancellationToken ct) =>
+        Ok(await portfolioLive.BuildAsync(ct));
 
     /// <summary>One bot with its current lease, open positions and realised P&amp;L.</summary>
     [HttpGet("{id:guid}")]

@@ -61,3 +61,6 @@ public sealed class MarketCandleRepo(CryptoSignalDbContext ctx) : Repo<MarketCan
 
 /// <summary>Per-user exchange API credentials. Secrets are stored AES-GCM sealed; never logged.</summary>
 public sealed class ExchangeConnectionRepo(CryptoSignalDbContext ctx) : Repo<ExchangeConnection>(ctx);
+
+/// <inheritdoc cref="TradingBotRepo"/>
+public sealed class PortfolioEquityPointRepo(CryptoSignalDbContext ctx) : Repo<PortfolioEquityPoint>(ctx);

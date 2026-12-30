@@ -991,6 +991,60 @@ namespace CryptoSignal.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CryptoSignal.Api.Domain.Models.Trading.PortfolioEquityPoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("BtcPrice")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<decimal>("NetPnl")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UserCreatedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserCreatedName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserLastUpdateName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserLastUpdatedId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("IX_PortfolioEquityPoints_At");
+
+                    b.ToTable("PortfolioEquityPoints", (string)null);
+                });
+
             modelBuilder.Entity("CryptoSignal.Api.Domain.Models.Trading.RiskDecision", b =>
                 {
                     b.Property<Guid>("Id")
