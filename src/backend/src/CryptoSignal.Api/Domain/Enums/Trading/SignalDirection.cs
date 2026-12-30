@@ -23,4 +23,10 @@ public enum BotKind : byte
     /// full risk → intent → order pipeline unchanged.
     /// </summary>
     Scanner = 1,
+
+    /// <summary>
+    /// One slot of the daily portfolio book (<c>Application/Trading/Portfolio</c>): holds one coin at the
+    /// book's size while the book wants it. Same risk → intent → order pipeline.
+    /// </summary>
+    Portfolio = 2,
 }

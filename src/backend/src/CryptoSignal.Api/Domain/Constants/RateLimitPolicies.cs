@@ -31,7 +31,7 @@ public static class RateLimitPolicies
     public const string BotControl = "bot-control";
 
     /// <summary>Requests permitted per <see cref="BotControlWindowMinutes"/> per caller.</summary>
-    public const int BotControlPermitLimit = 30;
+    public const int BotControlPermitLimit = 120; // the whole portfolio, forty bots, is started one by one
 
     /// <summary>Length of the fixed window applied to <see cref="BotControl"/>, in minutes.</summary>
     public const int BotControlWindowMinutes = 1;

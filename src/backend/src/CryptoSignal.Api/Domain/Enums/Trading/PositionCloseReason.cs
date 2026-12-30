@@ -24,4 +24,7 @@ public enum PositionCloseReason
 
     /// <summary>Closed because the venue would not hold its protective bracket.</summary>
     [Display(Name = "Unprotected position")] Unprotected = 8,
+
+    /// <summary>The daily portfolio book dropped the coin, or wants it at a different size.</summary>
+    [Display(Name = "Portfolio rebalanced")] Rebalanced = 9,
 }

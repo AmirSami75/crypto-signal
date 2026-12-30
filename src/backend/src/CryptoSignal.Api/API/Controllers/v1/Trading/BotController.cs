@@ -3,6 +3,7 @@ using CryptoSignal.Api.Application.DTOs.Trading;
 using CryptoSignal.Api.Application.Trading.Abstractions;
 using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.Models;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Domain.Constants;
 using CryptoSignal.Api.Domain.Constants.Trading;
@@ -52,6 +53,7 @@ public class BotController(
     IKillSwitchGuard killSwitches,
     IBotAuditTrail audit,
     IFleetOverviewService fleetOverviews,
+    IPortfolioBookReader portfolioBook,
     IOptions<TradingRiskOptions> risk) : BaseController
 {
     /// <summary>Bots, newest first, optionally filtered by mode, status or symbol.</summary>
@@ -164,6 +166,15 @@ public class BotController(
         [FromQuery] OperatingMode? operatingMode = null)
     {
         return Ok(await fleetOverviews.BuildAsync(operatingMode, ct));
+    }
+
+    /// <summary>The day's portfolio book with the fundamental and on-chain readings behind it.</summary>
+    [HttpGet("portfolio")]
+    [Permission(PermissionType.Get)]
+    public async Task<ApiResult<PortfolioBook>> GetPortfolio(CancellationToken ct)
+    {
+        var (book, problem) = await portfolioBook.ReadAsync(ct);
+        return Ok(book ?? throw new NotFoundException($"سبد روزانه هنوز آماده نیست: {problem}"));
     }
 
     /// <summary>One bot with its current lease, open positions and realised P&amp;L.</summary>
@@ -435,11 +446,11 @@ public class BotController(
             throw new BadRequestException("اجرای معاملات واقعی در این پلتفرم غیرفعال است");
 
         // Symbol gate — checked at start, not at create. Empty means nothing is tradable.
-        // A Scanner-kind bot is the one exception: its whole contract is "any symbol the scanner
-        // proposes", and the executor already scopes it with `Symbol == "*"`. Refusing the wildcard at
+        // Scanner and portfolio bots are the exception: their whole contract is "any symbol the scanner or
+        // the day's book names", each checked against the allowlist when it is traded, and the executor already scopes it with `Symbol == "*"`. Refusing the wildcard at
         // start would leave the scanner with no bot able to act on a proposal outside a hand-picked list.
-        var wildcardScanner = bot.Kind == BotKind.Scanner && bot.Symbol == "*";
-        if (!wildcardScanner && !limits.AllowedSymbols.Contains(bot.Symbol, StringComparer.OrdinalIgnoreCase))
+        var wildcard = bot.Kind != BotKind.Model && bot.Symbol == "*";
+        if (!wildcard && !limits.AllowedSymbols.Contains(bot.Symbol, StringComparer.OrdinalIgnoreCase))
             throw new BadRequestException($"نماد {bot.Symbol} در فهرست نمادهای مجاز پلتفرم نیست");
 
         if (bot.AllowShort && (limits.SpotOnly || !limits.AllowShorting))

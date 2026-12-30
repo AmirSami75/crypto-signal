@@ -5,6 +5,7 @@ using CryptoSignal.Api.Application.Trading.Abstractions;
 using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.Execution;
 using CryptoSignal.Api.Application.Trading.Models;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Clients;
 using CryptoSignal.Api.Contracts;
@@ -22,7 +23,7 @@ namespace CryptoSignal.Tests;
 /// Whole ticks through the real executor and the real risk engine, against a scripted venue: a position is
 /// protected or closed, and no limit stands between a position and its exit.
 /// </summary>
-public sealed class ExecutionSafetyTests
+public sealed partial class ExecutionSafetyTests
 {
     private const string Symbol = "BTCUSDT";
 
@@ -314,6 +315,7 @@ public sealed class ExecutionSafetyTests
         return new BotTickExecutor(
             new TradingBotRepo(_db), new MarketCandleRepo(_db), new StrategyDecisionRepo(_db),
             new ScannerSignalRepo(_db), new ScannerSignalClaimRepo(_db), Mock.Of<IFleetKnowledgeService>(),
+            Mock.Of<IPortfolioBookReader>(r => r.ReadAsync(It.IsAny<CancellationToken>()) == Task.FromResult(_book)),
             intents, new RiskDecisionRepo(_db), new ExchangeOrderRepo(_db), new OrderFillRepo(_db), positions,
             locks.Object, new KillSwitchGuard(switches),
             Mock.Of<IMarketDataSourceResolver>(r => r.Resolve(It.IsAny<MarketVenue>()) == source.Object),

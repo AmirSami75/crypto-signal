@@ -4,6 +4,7 @@ using CryptoSignal.Api.Application.Trading.Abstractions;
 using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.Instruments;
 using CryptoSignal.Api.Application.Trading.Models;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Clients;
 using CryptoSignal.Api.Contracts;
@@ -13,6 +14,7 @@ using CryptoSignal.Api.Domain.Models.Trading;
 using CryptoSignal.Infra.Base.DB.AbstractRepo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace CryptoSignal.Api.Application.Trading.Execution;
 
@@ -40,13 +42,14 @@ namespace CryptoSignal.Api.Application.Trading.Execution;
 /// connection, which is what lets the advisory lock taken here cover every query the tick makes.
 /// </para>
 /// </remarks>
-public sealed class BotTickExecutor(
+public sealed partial class BotTickExecutor(
     IRepo<TradingBot> bots,
     IRepo<MarketCandle> candles,
     IRepo<StrategyDecision> decisions,
     IRepo<ScannerSignal> scannerSignals,
     IRepo<ScannerSignalClaim> scannerSignalClaims,
     IFleetKnowledgeService fleetKnowledge,
+    IPortfolioBookReader portfolioBook,
     IRepo<OrderIntent> intents,
     IRepo<RiskDecision> riskDecisions,
     IRepo<ExchangeOrder> exchangeOrders,
@@ -232,10 +235,10 @@ public sealed class BotTickExecutor(
         // permanently halt a bot, but there is still no second venue and no skip — after the
         // retry the failure faults exactly as before. Fail-closed, just not fail-once.
         var source = marketData.Resolve(bot.Venue);
-        // A wildcard Scanner bot has no market of its own — it names the market per claimed proposal.
+        // A wildcard bot has no market of its own — it names the market per proposal or per book.
         // The tick still needs a clock and a freshness reference, so it reads BTCUSDT's window and the
         // claimed symbol's own price is fetched after the claim.
-        var windowSymbol = bot.Kind == BotKind.Scanner && bot.Symbol == "*" ? "BTCUSDT" : bot.Symbol;
+        var windowSymbol = bot.Kind != BotKind.Model && bot.Symbol == "*" ? "BTCUSDT" : bot.Symbol;
         IReadOnlyList<MarketCandleData> window;
         try
         {
@@ -333,6 +336,12 @@ public sealed class BotTickExecutor(
             bot.LastTickAt = DateTime.UtcNow;
             await bots.UpdateAsync(bot, saveNow: true, cancellationToken);
             return new TickOutcome(TickResult.Hold, correlationId, Message: "no unclaimed scanner signal");
+        }
+
+        if (bot.Kind == BotKind.Portfolio)
+        {
+            return await RunPortfolioBotAsync(
+                bot, window, candleOpenTime, openPosition, correlationId, cancellationToken);
         }
 
         if (openPosition is not null)
@@ -878,7 +887,8 @@ public sealed class BotTickExecutor(
         IReadOnlyList<MarketCandleData> window,
         string correlationId,
         DateTime candleOpenTime,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? openNotional = null)
     {
         if (action != BotDecisionAction.Open)
             return await ActOnDecisionCoreAsync(
@@ -917,7 +927,8 @@ public sealed class BotTickExecutor(
         }
 
         return await ActOnDecisionCoreAsync(
-            bot, decision, action, openPosition, window, correlationId, candleOpenTime, cancellationToken);
+            bot, decision, action, openPosition, window, correlationId, candleOpenTime, cancellationToken,
+            openNotional);
     }
 
     /// <summary>
@@ -949,7 +960,8 @@ public sealed class BotTickExecutor(
         IReadOnlyList<MarketCandleData> window,
         string correlationId,
         DateTime candleOpenTime,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? openNotional = null)
     {
         // ── 6. build the intent (deterministic client order id) ──────────────────
         // Rules belong to the market being traded. A wildcard bot's registration symbol is `*`, and
@@ -958,7 +970,7 @@ public sealed class BotTickExecutor(
         // 0.30, and a 156-unit order was refused a 120-unit cap that belonged to BTCUSDT).
         var tradedSymbol = string.IsNullOrWhiteSpace(decision.Symbol) ? bot.Symbol : decision.Symbol;
         var rules = await instrumentRules.GetRulesAsync(bot.Venue, tradedSymbol, cancellationToken);
-        var intent = BuildIntent(bot, decision, action, openPosition, rules);
+        var intent = BuildIntent(bot, decision, action, openPosition, rules, openNotional);
         if (intent is null)
         {
             // The decision said OPEN/CLOSE but the levels or position needed to construct an order are
@@ -1405,7 +1417,8 @@ public sealed class BotTickExecutor(
         string correlationId,
         CancellationToken cancellationToken)
     {
-        if (position.ClosedAt is null)
+        // The learner studies short brackets; a portfolio position ends on a rebalance and teaches it nothing.
+        if (position.ClosedAt is null || bot.Kind == BotKind.Portfolio)
             return;
 
         // The engine learns from the window the decision consumed. For a wildcard bot the tick's own
@@ -1482,7 +1495,8 @@ public sealed class BotTickExecutor(
         StrategyDecision decision,
         BotDecisionAction action,
         BotPosition? openPosition,
-        InstrumentRules rules)
+        InstrumentRules rules,
+        decimal? openNotional)
     {
         var referencePrice = decision.EntryPrice ?? 0m;
         if (referencePrice <= 0)
@@ -1503,7 +1517,7 @@ public sealed class BotTickExecutor(
             // cap is not a risk appetite the operator can opt into — the venue rejects the order and the
             // intent dies with a rule violation that had nothing to do with risk. The cap belongs in the
             // sizing step, so the order that reaches the risk engine is one the venue can actually fill.
-            var budgeted = bot.QuoteNotionalPerTrade / referencePrice;
+            var budgeted = (openNotional ?? bot.QuoteNotionalPerTrade) / referencePrice;
             if (rules.MaxQuantity > 0m && budgeted > rules.MaxQuantity)
                 budgeted = rules.MaxQuantity;
             quantity = rules.QuantizeQuantity(budgeted);
@@ -1588,8 +1602,21 @@ public sealed class BotTickExecutor(
             })
             .ToList();
 
-        if (toInsert.Count > 0)
+        if (toInsert.Count == 0)
+            return;
+
+        try
+        {
             await candles.AddRangeAsync(toInsert, saveNow: true, cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Bots on the same market tick in parallel and another one stored these candles first. Left
+            // tracked, the refused rows would fail every later save of this tick.
+            foreach (var candle in toInsert)
+                candles.DbContext.Entry(candle).State = EntityState.Detached;
+        }
     }
 
     private async Task<StrategyDecision> PersistDecisionAsync(
@@ -2140,6 +2167,7 @@ public sealed class BotTickExecutor(
         "max_holding_periods_reached" => PositionCloseReason.MaxHoldingPeriodsReached,
         "direction_reversed" => PositionCloseReason.DirectionReversed,
         UnprotectedReason => PositionCloseReason.Unprotected,
+        PortfolioSlot.TargetGone or PortfolioSlot.Resized => PositionCloseReason.Rebalanced,
         _ => PositionCloseReason.Manual,
     };
 }

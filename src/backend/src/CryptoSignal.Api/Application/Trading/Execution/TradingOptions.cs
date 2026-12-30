@@ -116,4 +116,10 @@ public sealed class TradingOptions
     /// represent is not a stop. Eight ticks leaves the quantisation error under ~12% of the stop.
     /// </summary>
     public int ScannerMinimumStopTicks { get; init; } = 8;
+
+    /// <summary>
+    /// The daily portfolio book written by the ML side's portfolio worker. Empty means portfolio bots hold
+    /// what they have and open nothing.
+    /// </summary>
+    public string? PortfolioBookPath { get; init; }
 }
