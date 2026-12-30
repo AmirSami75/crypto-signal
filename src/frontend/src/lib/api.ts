@@ -18,6 +18,7 @@ import type {
   ExchangeConnectionInput,
   FleetOverview,
   PortfolioBook,
+  PortfolioLive,
   ChartCandle,
   MlModelInfo,
   OutcomeReport,
@@ -627,6 +628,9 @@ export const api = {
 
     /** The day's portfolio book and the fundamental and on-chain readings beside it. */
     portfolio: (signal?: AbortSignal) => request<PortfolioBook>('/api/v1/bot/portfolio', { signal }),
+
+    /** What the portfolio bots hold and have earned at live prices. The first page polls it. */
+    portfolioLive: (signal?: AbortSignal) => request<PortfolioLive>('/api/v1/bot/portfolio/live', { signal }),
   },
 
 

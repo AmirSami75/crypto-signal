@@ -36,8 +36,8 @@ type LoginLocationState = {
  * would happily treat as off-site. One check is cheaper than trusting that it stays ours.
  */
 function safeRedirect(from: string | undefined): string {
-  if (!from) return ROUTES.overview
-  if (!from.startsWith('/') || from.startsWith('//')) return ROUTES.overview
+  if (!from) return ROUTES.home
+  if (!from.startsWith('/') || from.startsWith('//')) return ROUTES.home
   return from
 }
 

@@ -71,6 +71,7 @@ export function DashboardLayout() {
   const isPaper = mode.toUpperCase() === 'PAPER'
 
   const mainNav: NavEntry[] = [
+    { to: ROUTES.live, label: fa.nav.live, icon: <PulseIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.overview, label: fa.nav.overview, icon: <GridIcon /> },
     { to: ROUTES.fleet, label: fa.nav.fleet, icon: <EyeIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.portfolio, label: fa.nav.portfolio, icon: <ChipIcon />, permission: PERMISSIONS.botGet },
@@ -123,7 +124,7 @@ export function DashboardLayout() {
   const renderSidebar = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       <div className="flex h-(--app-header-height) shrink-0 items-center gap-2.5 border-b border-line px-4">
-        <Link to={ROUTES.overview} onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
+        <Link to={ROUTES.home} onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
           <BrandMark />
           <span className="truncate text-sm font-semibold tracking-tight">{fa.app.name}</span>
         </Link>

@@ -68,7 +68,7 @@ export function RequireAnonymous({ children }: { children: React.ReactNode }) {
   }
 
   if (session) {
-    return <Navigate to={session.requiresPasswordChange ? ROUTES.changePassword : ROUTES.overview} replace />
+    return <Navigate to={session.requiresPasswordChange ? ROUTES.changePassword : ROUTES.home} replace />
   }
 
   return <>{children}</>

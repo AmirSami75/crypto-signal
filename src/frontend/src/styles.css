@@ -838,6 +838,19 @@
   color: var(--ck-muted);
 }
 
+/* Persian text in the cockpit: letter-spacing would tear joined letters apart. */
+.ck-fa,
+.ck-fa .ck-head,
+.ck-fa .ck-pill {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+.ck-fa .ck-head,
+.ck-fa .ck-pill {
+  font-size: 0.75rem;
+}
+
 .ck-bullet {
   color: var(--ck-mint);
   text-shadow: 0 0 10px rgb(63 243 164 / 0.85);

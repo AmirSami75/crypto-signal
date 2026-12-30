@@ -135,6 +135,12 @@ export function percentText(value: number | null | undefined, digits = 2): strin
   return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(value)}%`
 }
 
+/** A change in percent with its sign, always with the same decimals so a live figure does not jump. */
+export function signedPercentText(value: number, digits = 2): string {
+  const text = Math.abs(value).toFixed(digits)
+  return `${Number(text) === 0 ? '' : value > 0 ? '+' : '-'}${text}%`
+}
+
 /** A probability that arrives as a 0..1 share (`0.6231` → `62.3%`). */
 export function shareText(value: number | null | undefined, digits = 1): string {
   if (!isFinite(value)) return ABSENT

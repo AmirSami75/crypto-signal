@@ -533,6 +533,62 @@ export type PortfolioBook = {
   }
 }
 
+export type PortfolioLiveBot = {
+  id: string
+  name: string
+  status: BotStatusName
+  symbol: string | null
+  direction: TradeDirectionName | null
+  entryPrice: number | null
+  price: number | null
+  notional: number | null
+  pnl: number | null
+}
+
+export type PortfolioAlertCode =
+  | 'PricesStale'
+  | 'BookMissing'
+  | 'BookExpired'
+  | 'BotFaulted'
+  | 'BotBlocked'
+  | 'BotSilent'
+  | 'NoStopLoss'
+  | 'HoldingWhileStopped'
+
+/** An opening while `closeReason` is null, else a close. */
+export type PortfolioEvent = {
+  at: string
+  botId: string
+  botName: string
+  symbol: string
+  direction: TradeDirectionName
+  notional: number
+  closeReason: string | null
+  pnl: number | null
+}
+
+/** `netPnl = openPnl + closedPnl - fees`. */
+export type PortfolioLive = {
+  generatedAt: string
+  pricesLive: boolean
+  startedAt: string | null
+  capital: number
+  netPnl: number
+  openPnl: number
+  closedPnl: number
+  fees: number
+  closedTrades: number
+  wins: number
+  longNotional: number
+  shortNotional: number
+  bookDay: string | null
+  btcPrice: number | null
+  bots: PortfolioLiveBot[]
+  alerts: { code: PortfolioAlertCode; botId: string | null; botName: string | null; detail: string | null }[]
+  events: PortfolioEvent[]
+  equity: { at: string; netPnl: number; btcPrice: number }[]
+}
+
 export type BotInput = {
   name: string
   description?: string | null
