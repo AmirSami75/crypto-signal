@@ -317,6 +317,7 @@ export type PositionCloseReasonName =
   | 'BotStopped'
   | 'Liquidation'
   | 'Unprotected'
+  | 'Rebalanced'
 
 export type OrderIntentStatusName =
   | 'Draft'
@@ -494,7 +495,43 @@ export type ExchangeConnectionInput = {
   apiSecret: string
 }
 
-export type BotKindName = 'Model' | 'Scanner'
+export type BotKindName = 'Model' | 'Scanner' | 'Portfolio'
+
+/** One coin of the day's book; `weight` is a signed share of capital, negative for a short. */
+export type PortfolioTarget = {
+  symbol: string
+  coin: string
+  weight: number
+  price: number
+  dailyVolatility: number | null
+  momentum28d: number | null
+  trendShare: number | null
+}
+
+export type CoinFundamentals = {
+  coin: string
+  fees30d: number | null
+  feeGrowth: number | null
+  activeAddresses: number | null
+  addressGrowth: number | null
+  marketCap: number | null
+}
+
+export type PortfolioBook = {
+  rule: string
+  day: string
+  generatedAt: string
+  validUntil: string
+  slots: number
+  gross: number
+  targets: PortfolioTarget[]
+  fundamentals: {
+    market: { btcChange60d: number | null; stablecoinUsd: number | null; stablecoinGrowth30d: number | null }
+    coins: CoinFundamentals[]
+    sources: { name: string; url: string; gives: string; license: string }[]
+    unavailable: string[]
+  }
+}
 
 export type BotInput = {
   name: string

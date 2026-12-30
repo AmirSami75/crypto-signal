@@ -17,6 +17,7 @@ import type {
   ExchangeConnection,
   ExchangeConnectionInput,
   FleetOverview,
+  PortfolioBook,
   ChartCandle,
   MlModelInfo,
   OutcomeReport,
@@ -623,6 +624,9 @@ export const api = {
      * and the decision feed, in one read. The fleet page polls it.
      */
     fleet: (signal?: AbortSignal) => request<FleetOverview>('/api/v1/bot/fleet', { signal }),
+
+    /** The day's portfolio book and the fundamental and on-chain readings beside it. */
+    portfolio: (signal?: AbortSignal) => request<PortfolioBook>('/api/v1/bot/portfolio', { signal }),
   },
 
 

@@ -73,6 +73,7 @@ export function DashboardLayout() {
   const mainNav: NavEntry[] = [
     { to: ROUTES.overview, label: fa.nav.overview, icon: <GridIcon /> },
     { to: ROUTES.fleet, label: fa.nav.fleet, icon: <EyeIcon />, permission: PERMISSIONS.botGet },
+    { to: ROUTES.portfolio, label: fa.nav.portfolio, icon: <ChipIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.desk, label: fa.nav.desk, icon: <DeskIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.signal, label: fa.nav.signal, icon: <PulseIcon />, permission: PERMISSIONS.signalGet },
     { to: ROUTES.bots, label: fa.nav.bots, icon: <BotIcon />, permission: PERMISSIONS.botGet },

@@ -170,6 +170,7 @@ export const fa = {
     overview: 'نمای کلی',
     desk: 'میز معاملات',
     fleet: 'چشم خدا',
+    portfolio: 'سبد و فاندامنتال',
     signal: 'سیگنال لحظه‌ای',
     bots: 'ربات‌های معاملاتی',
     killSwitches: 'توقف اضطراری',
@@ -364,6 +365,7 @@ export const fa = {
       BotStopped: 'توقف ربات',
       Liquidation: 'تسویه اجباری',
       Unprotected: 'بسته شد؛ حد ضرر ثبت نشد',
+      Rebalanced: 'تنظیم روزانهٔ سبد',
     } as Record<string, string>,
 
     killSwitchScope: {
@@ -1227,6 +1229,49 @@ export const fa = {
     feedLoadFailed: 'بارگذاری جریان رویدادها ناموفق بود',
     feedPartialFailed: 'بارگذاری رویدادهای برخی ربات‌ها ناموفق بود',
     unknownBot: 'ربات',
+  },
+
+  /** The daily portfolio book, the bots that follow it, and fundamental and on-chain readings. */
+  portfolio: {
+    title: 'سبد روزانه و تحلیل فاندامنتال',
+    subtitle: 'هر ربات سبد یک کوین از فهرست امروز را با وزن همان کوین نگه می‌دارد',
+    day: 'سبد روز',
+    expired: 'سبد امروز هنوز نرسیده است؛ تا رسیدن سبد تازه، ربات‌ها پوزیشن تازه‌ای باز نمی‌کنند',
+    bots: 'ربات‌های فعال سبد',
+    botsCaption: (total: string) => `از ${total} ربات سبد`,
+    gross: 'سرمایهٔ درگیر',
+    grossCaption: 'مجموع خرید و فروش همهٔ کوین‌های فهرست',
+    btc: 'تغییر ۶۰ روزهٔ بیت‌کوین',
+    stablecoins: 'عرضهٔ استیبل‌کوین',
+    stablecoinsCaption: 'در ۳۰ روز',
+    startAll: 'فعال‌کردن ربات‌های سبد',
+    startTitle: 'فعال‌کردن همهٔ ربات‌های سبد',
+    startBody: (count: string) =>
+      `${count} ربات فعال می‌شوند و از کندل بعدی سفارش می‌فرستند؛ ربات‌های نوع سندباکس به حساب دموی صرافی سفارش می‌دهند.`,
+    pauseAll: 'توقف ربات‌های سبد',
+    pauseTitle: 'توقف همهٔ ربات‌های سبد',
+    pauseBody: (count: string) =>
+      `${count} ربات متوقف می‌شوند. پوزیشن‌های باز بسته نمی‌شوند و فقط حد ضرر صرافی از آن‌ها محافظت می‌کند.`,
+    reason: 'کنترل گروهی از صفحهٔ سبد',
+    partial: (done: string, total: string, cause: string) => `${done} از ${total} ربات انجام شد. خطا: ${cause}`,
+    targets: 'کوین‌های سبد امروز',
+    coin: 'کوین',
+    direction: 'جهت',
+    weight: 'وزن از سرمایه',
+    momentum: 'بازده ۲۸ روزه',
+    trend: 'قدرت روند',
+    volatility: 'نوسان روزانه',
+    fundamentals: 'فاندامنتال و آن‌چین',
+    fundamentalsNote:
+      'این داده‌ها فعلاً فقط برای تحلیل و ثبت روزانه‌اند و در انتخاب کوین اثر ندارند؛ در آزمون E23 سود افزودهٔ آن‌ها پایدار نبود.',
+    fees: 'کارمزد ۳۰ روزهٔ پروتکل',
+    feeGrowth: 'رشد کارمزد',
+    addresses: 'آدرس فعال روزانه',
+    addressGrowth: 'رشد آدرس فعال',
+    marketCap: 'ارزش بازار',
+    sources: 'منابع داده',
+    unavailable: (names: string) => `این منابع امروز پاسخ ندادند: ${names}`,
+    emptyTitle: 'داده‌ای نیست',
   },
 
   /** Market scanner: strategy-zoo proposals ranked by change and volume. */

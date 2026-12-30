@@ -14,6 +14,8 @@ export const ROUTES = {
   desk: '/desk',
   /** The god's-eye fleet wall: every bot live, the shared knowledge board, the signal pulse. */
   fleet: '/fleet',
+  /** The daily portfolio book, its forty bots, and fundamental and on-chain readings. */
+  portfolio: '/portfolio',
 
   signal: '/signal',
   bots: '/bots',
