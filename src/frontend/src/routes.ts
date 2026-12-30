@@ -12,6 +12,8 @@ export const ROUTES = {
   overview: '/overview',
   /** The operator's live desk: fleet, scanner proposals and the audit tail on one screen. */
   desk: '/desk',
+  /** The god's-eye fleet wall: every bot live, the shared knowledge board, the signal pulse. */
+  fleet: '/fleet',
 
   signal: '/signal',
   bots: '/bots',

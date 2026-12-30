@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 type Tone = 'error' | 'success' | 'warn' | 'info'
 
 const TONES: Record<Tone, string> = {
-  error: 'border-danger/25 bg-danger/8 text-danger-ink',
-  success: 'border-success/25 bg-success/8 text-success-ink',
-  warn: 'border-warn/25 bg-warn/8 text-warn-ink',
-  info: 'border-line bg-surface-muted text-ink-soft',
+  error: 'border-danger/30 bg-danger/8 text-danger-ink [border-inline-start-color:var(--danger)]',
+  success: 'border-success/30 bg-success/8 text-success-ink [border-inline-start-color:var(--success)]',
+  warn: 'border-warn/30 bg-warn/8 text-warn-ink [border-inline-start-color:var(--warn)]',
+  info: 'border-line bg-surface-muted text-ink-soft [border-inline-start-color:var(--info)]',
 }
 
 type AlertProps = {
@@ -24,7 +24,7 @@ export function Alert({ tone = 'info', title, children, details, className = '' 
       // Errors interrupt; a success confirmation waits its turn. Both need announcing — a message
       // that is only drawn is invisible to anyone who submitted the form by keyboard.
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex gap-3 rounded-xl border p-4 text-sm ${TONES[tone]} ${className}`}
+      className={`flex gap-3 rounded-md border border-s-[3px] p-4 text-sm ${TONES[tone]} ${className}`}
     >
       <span className="mt-px shrink-0" aria-hidden="true">
         {tone === 'success' ? <CheckIcon /> : tone === 'error' ? <AlertIcon /> : <InfoIcon />}

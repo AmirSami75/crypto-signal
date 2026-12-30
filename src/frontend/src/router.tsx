@@ -10,6 +10,7 @@ import { BotMonitorPage } from './pages/BotMonitorPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { ConnectionsPage } from './pages/ConnectionsPage'
 import { DeskPage } from './pages/DeskPage'
+import { FleetPage } from './pages/FleetPage'
 import { KillSwitchesPage } from './pages/KillSwitchesPage'
 import { LoginHistoryPage } from './pages/LoginHistoryPage'
 import { MlEnginePage } from './pages/MlEnginePage'
@@ -71,6 +72,14 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: ROUTES.overview, element: <OverviewPage /> },
+      {
+        path: ROUTES.fleet,
+        element: (
+          <RequirePermission permission={PERMISSIONS.botGet}>
+            <FleetPage />
+          </RequirePermission>
+        ),
+      },
       {
         path: ROUTES.desk,
         element: (

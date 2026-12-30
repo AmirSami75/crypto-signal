@@ -316,6 +316,7 @@ export type PositionCloseReasonName =
   | 'KillSwitch'
   | 'BotStopped'
   | 'Liquidation'
+  | 'Unprotected'
 
 export type OrderIntentStatusName =
   | 'Draft'
@@ -989,4 +990,123 @@ export type ScannerSignal = {
   atrAtSignal: number
   createdAt: string
   reason: string
+}
+
+/* ── The god's-eye fleet wall (GET /api/v1/bot/fleet) ─────────────────────────────── */
+
+export type FleetTotals = {
+  bots: number
+  active: number
+  holding: number
+  faulted: number
+  openPositions: number
+  openNotional: number
+  realizedToday: number
+  realizedLifetime: number
+  closedTrades: number
+  wins: number
+  winRate: number
+}
+
+export type FleetPosition = {
+  symbol: string
+  direction: TradeDirectionName
+  entryPrice: number
+  quantity: number
+  entryNotional: number
+  unrealizedPnl: number | null
+  takeProfitPrice: number | null
+  stopLossPrice: number | null
+  openedAt: string
+  barsHeld: number
+}
+
+export type FleetDecision = {
+  at: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+  reasonCode: string
+}
+
+export type FleetBot = {
+  id: string
+  name: string
+  symbol: string
+  interval: string
+  kind: BotKindName
+  status: BotStatusName
+  statusReason: string | null
+  operatingMode: OperatingModeName
+  minimumConfidence: number
+  takeProfitAtrMultiple: number | null
+  stopLossAtrMultiple: number | null
+  maxHoldingPeriods: number
+  cadenceSeconds: number
+  quoteNotionalPerTrade: number
+  leverage: number
+  lastTickAt: string | null
+  faultedAt: string | null
+  blockedByKillSwitch: boolean
+  openPositions: number
+  realizedPnl: number
+  realizedToday: number
+  closedTrades: number
+  wins: number
+  position: FleetPosition | null
+  lastDecision: FleetDecision | null
+}
+
+export type FleetKnowledgeRow = {
+  symbol: string
+  closedTrades: number
+  wins: number
+  winRate: number
+  netPnl: number
+  openNow: number
+  lastClosedAt: string | null
+  recentLoss: boolean
+  multiplier: number
+}
+
+export type FleetFeedItem = {
+  at: string
+  botId: string
+  botName: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+  reasonCode: string
+}
+
+export type FleetEquityPoint = {
+  day: string
+  dailyPnl: number
+  cumulativePnl: number
+  trades: number
+}
+
+export type FleetManifoldPoint = {
+  at: string
+  botId: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+}
+
+export type FleetOverview = {
+  generatedAt: string
+  operatingMode: OperatingModeName
+  totals: FleetTotals
+  bots: FleetBot[]
+  knowledge: FleetKnowledgeRow[]
+  feed: FleetFeedItem[]
+  equity: FleetEquityPoint[]
+  manifold: FleetManifoldPoint[]
 }

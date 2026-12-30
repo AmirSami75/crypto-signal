@@ -68,7 +68,7 @@ export function Pagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-3 text-ink-muted">
       <div className="flex items-center gap-2 text-xs text-ink-muted">
         <span>{fa.table.rowsPerPage}</span>
         <Select

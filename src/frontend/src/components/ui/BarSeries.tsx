@@ -36,7 +36,7 @@ export function BarSeries({
   if (values.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-ink-faint ${className}`}
+        className={`flex items-center justify-center rounded-md border border-dashed border-line bg-surface-muted/40 text-xs text-ink-faint ${className}`}
         style={{ height }}
       >
         —

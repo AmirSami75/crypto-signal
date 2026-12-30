@@ -19,10 +19,10 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-surface px-6 py-14 text-center ${className}`}
+      className={`flex flex-col items-center rounded-md border border-dashed border-line-strong bg-surface px-6 py-12 text-center ${className}`}
     >
       {icon && (
-        <span className="mb-5 grid size-12 place-items-center rounded-xl bg-surface-muted text-ink-muted" aria-hidden="true">
+        <span className="mb-4 grid size-11 place-items-center rounded-md border border-line bg-surface-muted text-ink-muted" aria-hidden="true">
           {icon}
         </span>
       )}

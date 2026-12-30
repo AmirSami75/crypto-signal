@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Eyebrow } from './Card'
 
 /**
  * A section heading: title, optional subtitle, optional trailing actions.
@@ -20,10 +19,10 @@ export function SectionHeader({
   className?: string
 }) {
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 ${className}`}>
-      <div className="min-w-0">
-        <Eyebrow>{title}</Eyebrow>
-        {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+    <div className={`flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3 ${className}`}>
+      <div className="min-w-0 border-s-2 border-accent/75 ps-3">
+        <h2 className="text-base font-semibold leading-tight tracking-[0.01em] text-ink">{title}</h2>
+        {subtitle && <p className="mt-1 text-xs leading-relaxed text-ink-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>

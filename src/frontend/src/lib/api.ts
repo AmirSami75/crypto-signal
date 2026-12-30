@@ -16,6 +16,7 @@ import type {
   DevErrorPayload,
   ExchangeConnection,
   ExchangeConnectionInput,
+  FleetOverview,
   ChartCandle,
   MlModelInfo,
   OutcomeReport,
@@ -242,6 +243,11 @@ let onAuthFailure: (() => void) | null = null
 
 export function setAuthToken(token: string | null): void {
   authToken = token
+}
+
+/** The bearer token in hand, for transports that cannot go through `request()` (the fleet websocket). */
+export function getAuthToken(): string | null {
+  return authToken
 }
 
 export function setAuthFailureHandler(handler: (() => void) | null): void {
@@ -611,6 +617,12 @@ export const api = {
      */
     tearsheet: (id: string, days: number, signal?: AbortSignal) =>
       request<BotTearsheet>(`/api/v1/bot/${id}/tearsheet${queryString({ days })}`, { signal }),
+
+    /**
+     * The god's-eye fleet wall: every bot's live state, the fleet totals, the shared knowledge board
+     * and the decision feed, in one read. The fleet page polls it.
+     */
+    fleet: (signal?: AbortSignal) => request<FleetOverview>('/api/v1/bot/fleet', { signal }),
   },
 
 

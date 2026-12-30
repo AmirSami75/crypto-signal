@@ -15,7 +15,7 @@ import { forwardRef, type SelectHTMLAttributes } from 'react'
 const CHEVRON =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="%238c8c8c" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="%23000" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg>',
   )
 
 // `size` is omitted from the native attributes before being redeclared: on a `<select>` it already
@@ -44,11 +44,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ref={ref}
         aria-invalid={isInvalid || undefined}
         className={[
-          'w-full appearance-none rounded-xl border bg-surface text-ink',
+          'hud-input appearance-none rounded-md',
           dimensions.field,
-          'transition-colors focus:border-accent',
-          'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-70',
-          isInvalid ? 'border-danger focus:border-danger' : 'border-line',
+          'transition-colors',
+          'disabled:cursor-not-allowed disabled:opacity-70',
+          isInvalid ? 'border-danger' : '',
           className,
         ].join(' ')}
         {...rest}
@@ -58,8 +58,17 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 bg-center bg-no-repeat opacity-80 ${dimensions.chevron}`}
-        style={{ backgroundImage: `url("${CHEVRON}")` }}
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 bg-current text-ink-muted opacity-75 ${dimensions.chevron}`}
+        style={{
+          WebkitMaskImage: `url("${CHEVRON}")`,
+          maskImage: `url("${CHEVRON}")`,
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskPosition: 'center',
+          maskPosition: 'center',
+          WebkitMaskSize: 'contain',
+          maskSize: 'contain',
+        }}
       />
     </div>
   )

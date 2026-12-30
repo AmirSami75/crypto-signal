@@ -9,11 +9,10 @@ import { forwardRef, type InputHTMLAttributes } from 'react'
  * on a mouse click. Adding a ring as well would double it.
  */
 export const inputClasses = [
-  'h-11 w-full rounded-xl border bg-surface px-4 text-sm text-ink',
+  'hud-input h-11 rounded-md',
   'placeholder:text-ink-faint',
   'transition-colors',
-  'focus:border-accent',
-  'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-70',
+  'disabled:cursor-not-allowed disabled:opacity-70',
 ].join(' ')
 
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { isInvalid?: boolean }
@@ -26,7 +25,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <input
       ref={ref}
       aria-invalid={isInvalid || undefined}
-      className={[inputClasses, isInvalid ? 'border-danger focus:border-danger' : 'border-line', className].join(' ')}
+      className={[inputClasses, isInvalid ? 'border-danger' : '', className].join(' ')}
       {...rest}
     />
   )

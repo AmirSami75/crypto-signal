@@ -23,7 +23,7 @@ export function LivePriceCard({ bot }: { bot: BotDetail }) {
   const displaySymbol = bot.symbol === '*' ? (bot.openPositions[0]?.symbol ?? 'BTCUSDT') : bot.symbol
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-5">
+    <section className="panel space-y-3 rounded-md p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="micro-label">{fa.monitor.priceLabel}</h2>
         <div className="flex gap-1" role="tablist" aria-label={fa.monitor.intervalLabel}>
@@ -33,8 +33,10 @@ export function LivePriceCard({ bot }: { bot: BotDetail }) {
               role="tab"
               aria-selected={option === interval}
               onClick={() => setIntervalState(option)}
-              className={`num rounded px-2 py-0.5 text-xs transition-colors ${
-                option === interval ? 'bg-accent/15 text-accent-ink' : 'text-ink-muted hover:bg-surface-hover'
+              className={`num rounded-[2px] border px-2 py-0.5 text-[0.6875rem] transition-colors ${
+                option === interval
+                  ? 'border-accent/45 bg-accent/10 text-accent-ink'
+                  : 'border-transparent text-ink-muted hover:border-line hover:bg-surface-muted hover:text-ink'
               }`}
             >
               {option}

@@ -3,33 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#040706" />
     <title>سامانه عملیات کریپتو سیگنال</title>
 
     <!--
       Theme, applied before the first paint.
 
       React cannot do this: the bundle is fetched and evaluated after the document has already been
-      painted, so a saved dark theme would arrive as a white flash followed by a snap to dark. Reading
+      painted, so the default dark HUD would arrive after a flash of the daylight palette. Reading
       the stored value here — synchronously, in <head>, before <body> exists — is the only point at
       which that flash can be avoided. The key matches THEME_STORAGE_KEY in src/lib/useTheme.ts.
 
-      Light is the default: no stored choice means no attribute, and the palette on `:root` is the
-      light one. The OS `prefers-color-scheme` is deliberately not consulted — the theme is an explicit
-      choice here, and a first visit looks the same for everyone.
+      The dark quant HUD is the default. `:root` already renders it with no attribute, and this
+      bootstrap sets data-theme="dark" explicitly when there is no stored choice so the toggle's
+      initial icon and first click stay in sync. A stored `light` switches to the daylight HUD.
+      The OS `prefers-color-scheme` is deliberately not consulted: the theme is an explicit choice.
     -->
     <script>
-      try {
-        var stored = localStorage.getItem('cs.theme')
-        if (stored === 'dark' || stored === 'light') {
-          document.documentElement.dataset.theme = stored
-          if (stored === 'dark') {
-            document.querySelector('meta[name="theme-color"]').content = '#17191c'
-          }
+      ;(function () {
+        var theme = 'dark'
+        try {
+          var stored = localStorage.getItem('cs.theme')
+          if (stored === 'dark' || stored === 'light') theme = stored
+        } catch (error) {
+          /* Storage can throw outright when cookies are blocked. Dark HUD is still the default. */
         }
-      } catch (error) {
-        /* Storage can throw outright when cookies are blocked. Light is a fine answer. */
-      }
+        document.documentElement.dataset.theme = theme
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#eaf2ed' : '#040706')
+      })()
     </script>
   </head>
   <body>

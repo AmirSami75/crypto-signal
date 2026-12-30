@@ -195,7 +195,7 @@ export function RoleFormModal({
           </legend>
 
           {permissions.isLoading ? (
-            <div className="space-y-2 rounded-xl border border-line p-4">
+            <div className="space-y-2 rounded-md border border-line bg-surface-muted/50 p-4">
               <Skeleton className="h-5 w-32" />
               <Skeleton className="h-5 w-48" />
               <Skeleton className="h-5 w-40" />
@@ -210,8 +210,8 @@ export function RoleFormModal({
                 const allSelected = selected === ids.length
 
                 return (
-                  <div key={group.resource} className="rounded-xl border border-line">
-                    <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
+                  <div key={group.resource} className="rounded-md border border-line bg-surface-muted/35">
+                    <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-raised/40 px-3 py-2">
                       <span className="text-sm font-medium text-ink">
                         {group.title}
                         <span className="num ms-2 text-xs font-normal text-ink-muted">

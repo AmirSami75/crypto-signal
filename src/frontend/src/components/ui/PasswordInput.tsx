@@ -38,7 +38,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
         className={[
           inputClasses,
           'ps-12 text-start',
-          isInvalid ? 'border-danger focus:border-danger' : 'border-line',
+          isInvalid ? 'border-danger' : '',
           className,
         ].join(' ')}
         {...rest}
@@ -51,7 +51,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
         // oppositely and mixing them up is the usual bug here.
         aria-label={isRevealed ? fa.common.hidePassword : fa.common.showPassword}
         aria-pressed={isRevealed}
-        className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-surface-muted hover:text-ink-soft"
+        className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md border border-transparent text-ink-muted transition-colors hover:border-line hover:bg-surface-muted hover:text-ink"
       >
         {isRevealed ? <EyeOffIcon /> : <EyeIcon />}
       </button>

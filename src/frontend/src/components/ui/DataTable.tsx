@@ -60,13 +60,13 @@ export function DataTable<T>({
   if (!isLoading && rows.length === 0)
     return <EmptyState title={emptyTitle} body={emptyBody} action={emptyAction} icon={<TableIcon />} />
 
-  const cellPadding = 'px-4 py-3'
+  const cellPadding = 'px-3.5 py-2.5'
 
   return (
     <div className="space-y-3">
       {error && <Alert tone="error">{error}</Alert>}
 
-      <div className="panel overflow-hidden rounded-2xl">
+      <div className="panel overflow-hidden rounded-md">
         <div className="overflow-x-auto">
           <table className="data-table w-full min-w-[44rem] border-collapse text-sm">
             <thead>

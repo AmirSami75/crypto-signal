@@ -111,7 +111,7 @@ function PeriodSelector({ days, onChange }: { days: Period; onChange: (days: Per
       <div
         role="group"
         aria-label={fa.tearsheet.periodLabel}
-        className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1"
+        className="flex flex-wrap gap-1 rounded-md border border-line bg-surface p-1"
       >
         {PERIODS.map(period => (
           <button
@@ -120,8 +120,10 @@ function PeriodSelector({ days, onChange }: { days: Period; onChange: (days: Per
             aria-pressed={days === period}
             onClick={() => onChange(period)}
             className={[
-              'rounded-lg px-3.5 py-2 text-sm transition-colors',
-              days === period ? 'bg-surface-muted font-medium text-ink' : 'text-ink-muted hover:text-ink',
+              'rounded-[2px] border px-3.5 py-2 text-sm transition-colors',
+              days === period
+                ? 'border-accent/40 bg-accent/10 font-medium text-accent-ink'
+                : 'border-transparent text-ink-muted hover:bg-surface-muted hover:text-ink',
             ].join(' ')}
           >
             <span className="num">{fa.tearsheet.periodOption(period)}</span>
@@ -226,9 +228,9 @@ function ReasonBreakdown({ reasonBreakdown }: { reasonBreakdown: Record<string, 
                   <span className="text-sm text-ink">{fa.tearsheet.reasonCode[reason] ?? reason}</span>
                   <span className="num shrink-0 text-xs text-ink-muted">{countText(count)}</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                <div className="h-2 w-full overflow-hidden rounded-[2px] border border-line bg-surface-muted">
                   <div
-                    className="h-full rounded-full bg-accent"
+                    className="h-full rounded-[1px] bg-accent"
                     style={{ width: `${Math.max(2, (count / max) * 100)}%` }}
                   />
                 </div>
@@ -289,7 +291,7 @@ function ConfidenceHistogram({ bins }: { bins: number[] }) {
                     height={height.toFixed(2)}
                     rx="2"
                     fill="var(--brand)"
-                    fillOpacity="0.55"
+                    fillOpacity="0.7"
                   >
                     <title>{`${index * 10}–${index * 10 + 10}%: ${count}`}</title>
                   </rect>
@@ -331,11 +333,11 @@ function TearsheetSkeleton() {
       <Skeleton className="h-4 w-48" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-28 w-full rounded-xl" />
+          <Skeleton key={index} className="h-28 w-full rounded-md" />
         ))}
       </div>
-      <Skeleton className="h-40 w-full rounded-xl" />
-      <Skeleton className="h-40 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-md" />
+      <Skeleton className="h-40 w-full rounded-md" />
     </div>
   )
 }
