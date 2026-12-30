@@ -30,9 +30,9 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     fi \
     && python src/signal-ml/scripts/generate_grpc.py \
     && if [ -n "$PIP_PROXY" ]; then \
-        python -m pip --proxy "$PIP_PROXY" wheel --wheel-dir /wheels $CONSTRAINTS --find-links ./wheels './src/signal-ml[grpc]'; \
+        python -m pip --proxy "$PIP_PROXY" wheel --wheel-dir /wheels $CONSTRAINTS --find-links ./wheels './src/signal-ml[grpc,portfolio]'; \
     else \
-        python -m pip wheel --wheel-dir /wheels $CONSTRAINTS --find-links ./wheels './src/signal-ml[grpc]'; \
+        python -m pip wheel --wheel-dir /wheels $CONSTRAINTS --find-links ./wheels './src/signal-ml[grpc,portfolio]'; \
     fi
 
 FROM python:3.14-slim AS runtime
@@ -45,8 +45,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY --from=build /wheels /wheels
+# LightGBM, the portfolio worker's ranker, needs OpenMP from the system.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir --no-index --find-links=/wheels \
-        'crypto-ml-signal[grpc]==0.4.0' \
+        'crypto-ml-signal[grpc,portfolio]==0.4.0' \
     && rm -rf /wheels
 # The model registry, not a single artifact: the engine resolves `<SYMBOL>_<INTERVAL>.joblib` and a
 # pooled `_pooled_<INTERVAL>.joblib` per request, so which markets an image can answer for is decided by

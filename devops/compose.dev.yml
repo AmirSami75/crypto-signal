@@ -51,6 +51,29 @@ services:
       ML_TRAINING_CONFIG: /app/config.toml
       ML_ONLINE_TRAINING_MIN_SAMPLES: "50"
 
+  # Decides the day's portfolio book a few minutes after midnight UTC and keeps every day's fundamentals and
+  # on-chain readings. It sends no order: the API reads the file and portfolio bots follow it.
+  portfolio:
+    image: crypto-signal-ml:${IMAGE_TAG:-local}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      signal-ml:
+        condition: service_healthy
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    command: ["python", "-m", "crypto_signal.portfolio.worker"]
+    volumes:
+      - ../src/signal-ml/src:/app/src:ro
+      - ../src/signal-ml/artifacts/portfolio:/app/artifacts/portfolio
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - application
+    environment:
+      HTTP_PROXY: http://host.docker.internal:10809
+      HTTPS_PROXY: http://host.docker.internal:10809
+      PORTFOLIO_DIR: /app/artifacts/portfolio
+
   api:
     build:
       target: development
@@ -107,6 +130,7 @@ services:
       # The same recordings the ML engine trains on, so a replayed bot and a trained model see
       # byte-identical candles. Read-only: the API replays this data, it never writes it.
       - ../src/signal-ml/data:/workspace/data/replay:ro
+      - ../src/signal-ml/artifacts/portfolio:/workspace/portfolio:ro
 
   dashboard:
     build:
