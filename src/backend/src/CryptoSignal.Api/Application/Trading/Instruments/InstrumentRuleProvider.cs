@@ -57,7 +57,11 @@ public sealed class InstrumentRuleProvider(
             MarketVenue.BinanceTestnet or MarketVenue.BinanceMainnet =>
                 await FetchBinanceAsync(venue, key.Symbol, "/api/v3/exchangeInfo", cancellationToken),
             MarketVenue.BinanceFuturesTestnet =>
-                await FetchBinanceAsync(venue, key.Symbol, "/fapi/v1/exchangeInfo", cancellationToken),
+                // This venue ignores the symbol filter and sends all ~750 markets every time, so one download
+                // serves every symbol. Asking per symbol took a portfolio bot 47 s of its 60 s tick.
+                await ResolveFromFullListingAsync(
+                    venue, key.Symbol, "/fapi/v1/exchangeInfo",
+                    httpClientFactory.CreateClient(TradingHttpClients.ForVenue(venue)), cancellationToken),
             MarketVenue.Bybit => await FetchBybitAsync(key.Symbol, cancellationToken),
             MarketVenue.Bitunix => await FetchBitunixAsync(venue, key.Symbol, cancellationToken),
             _ => throw new InstrumentRulesUnavailableException(
@@ -223,7 +227,18 @@ public sealed class InstrumentRuleProvider(
     {
         if (!fullListings.TryGetValue(venue, out var listing) || listing.ExpiresAt <= DateTimeOffset.UtcNow)
         {
-            using var document = await client.GetFromJsonAsync<JsonDocument>(exchangeInfoPath, cancellationToken)
+            JsonDocument? answer;
+            try
+            {
+                answer = await client.GetFromJsonAsync<JsonDocument>(exchangeInfoPath, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw new InstrumentRulesUnavailableException(
+                    $"{venue} could not be asked for its exchangeInfo listing: {exception.Message}", exception);
+            }
+
+            using var document = answer
                                  ?? throw new InstrumentRulesUnavailableException(
                                      $"{venue} returned an empty exchangeInfo listing.");
             if (!document.RootElement.TryGetProperty("symbols", out var symbols)
@@ -340,7 +355,9 @@ public sealed class InstrumentRuleProvider(
                     case "NOTIONAL":
                     case "MIN_NOTIONAL":
                     {
-                        var candidate = BinanceJson.DecimalOrDefault(filter, "minNotional", 0m);
+                        // Spot calls the field minNotional, futures calls it notional.
+                        var candidate = BinanceJson.DecimalOrDefault(
+                            filter, "minNotional", BinanceJson.DecimalOrDefault(filter, "notional", 0m));
                         if (candidate > minNotional) minNotional = candidate;
                         break;
                     }

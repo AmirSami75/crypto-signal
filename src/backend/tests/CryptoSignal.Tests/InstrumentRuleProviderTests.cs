@@ -27,7 +27,8 @@ public sealed class InstrumentRuleProviderTests
          "orderTypes":["LIMIT","MARKET"],"isSpotTradingAllowed":true,
          "filters":[{"filterType":"PRICE_FILTER","tickSize":"0.0000100"},
                     {"filterType":"LOT_SIZE","stepSize":"1","minQty":"1","maxQty":"3000000"},
-                    {"filterType":"MARKET_LOT_SIZE","stepSize":"1","minQty":"1","maxQty":"300000"}]}
+                    {"filterType":"MARKET_LOT_SIZE","stepSize":"1","minQty":"1","maxQty":"300000"},
+                    {"filterType":"MIN_NOTIONAL","notional":"5"}]}
         """;
 
     /// <summary>Answers the symbol-filtered call with the venue's flagship pair, the way Binance's futures
@@ -59,30 +60,33 @@ public sealed class InstrumentRuleProviderTests
         return new InstrumentRuleProvider(factory.Object, NullLogger<InstrumentRuleProvider>.Instance);
     }
 
-    [Fact]
-    public async Task Resolves_the_requested_symbol_when_the_venue_ignores_the_symbol_filter()
+    [Theory]
+    [InlineData(MarketVenue.BinanceTestnet)] // falls back to the listing
+    [InlineData(MarketVenue.BinanceFuturesTestnet)] // reads the listing at once
+    public async Task Resolves_the_requested_symbol_when_the_venue_ignores_the_symbol_filter(MarketVenue venue)
     {
         var handler = new FilterIgnoringHandler();
         var provider = MakeProvider(handler);
 
-        var rules = await provider.GetRulesAsync(
-            MarketVenue.BinanceFuturesTestnet, "MOCAUSDT", CancellationToken.None);
+        var rules = await provider.GetRulesAsync(venue, "MOCAUSDT", CancellationToken.None);
 
         // The bug this test exists for: the filtered call answered BTCUSDT, and without the fallback the
         // order would have been priced on a 0.10 tick and capped at BTC's 120-unit market lot.
         Assert.Equal("MOCAUSDT", rules.Symbol);
         Assert.Equal(0.00001m, rules.TickSize);
         Assert.Equal(300000m, rules.MaxQuantity);
+        Assert.Equal(5m, rules.MinNotional);
         Assert.True(rules.SupportsMarketOrders);
     }
 
     [Fact]
-    public async Task A_matching_symbol_filter_costs_one_call()
+    public async Task Every_futures_symbol_is_served_by_one_download()
     {
         var handler = new FilterIgnoringHandler();
         var provider = MakeProvider(handler);
 
         await provider.GetRulesAsync(MarketVenue.BinanceFuturesTestnet, "BTCUSDT", CancellationToken.None);
+        await provider.GetRulesAsync(MarketVenue.BinanceFuturesTestnet, "MOCAUSDT", CancellationToken.None);
 
         Assert.Equal(1, handler.Calls);
     }
