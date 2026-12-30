@@ -4,8 +4,9 @@
 > of the work: what changed, what was verified, what remains. The next agent (Hermes, Cline, OpenCode,
 > Claude Code, or a human) starts here.
 >
-> **Last updated:** 2026-12-29 (morning) · **Branch:** `main` · **HEAD:** `6172437` plus uncommitted
-> working-tree fixes (§3, 2026-11-30) · **Stack back in containers** — all five services healthy via
+> **Last updated:** 2026-12-30 · **Branch:** `feat/portfolio-fundamentals` · **Start with the first entry of §3**: the
+> bots now follow a daily portfolio book, forty portfolio bots exist and are Paused, and there is a sixth service,
+> `portfolio`. The rest of this block describes November. · **Stack back in containers** — all five services healthy via
 > `docker compose -f compose.yml -f compose.dev.yml up -d` after rebuilding the pruned images (§5) ·
 > api `:8000`, signal-ml `:50051`, dashboard `:5173`, db `:55432`, proxy. The wildcard **scanner bot**
 > (`binance-demo-scanner-5m`, Sandbox, 5m, 10 USDT/trade, TP 2 ATR / SL 2 ATR) is ACTIVE after seven
@@ -43,6 +44,30 @@ Autonomous crypto futures-trading platform:
 
 ## 3. Recent work log (newest first)
 
+- **2026-12-30 — Portfolio bots, fundamentals and on-chain data, model decision (E23)**
+  - **Idea:** forty bots are forty slots of one daily long/short book instead of forty separate predictors. Evidence,
+    numbers and limits: `docs/experiments/E23.md`. As forty bots: net Sharpe 0.80 [0.05, 1.52], 7.3%/yr on capital,
+    drawdown -21%, **50% of weeks positive**. One demo week tests the machinery, not the profit.
+  - **Daily worker:** `src/signal-ml/src/crypto_signal/portfolio/` (`book.py` rules, `sources.py` public APIs, `model.py`
+    ranker, `worker.py` loop), compose service `portfolio`. At 00:12 UTC it writes `artifacts/portfolio/<day>.json` and
+    `latest.json` (git-ignored). Valid until 06:00 UTC the next day; without a valid book bots open and close nothing.
+  - **Model:** LightGBM ranker retrained on the E22 panel (`python -m research_lab.experiments.e23_train_ranker` writes
+    `artifacts/portfolio/ranker-v1.txt`). Shadow only: its weights are stored in the book file and no bot follows them.
+  - **Fundamentals and on-chain:** DefiLlama fees and stablecoin supply, Coin Metrics active addresses and market cap
+    (CC BY-NC, non-commercial). Shown on the dashboard and recorded daily; they do not move the book.
+  - **Backend:** `BotKind.Portfolio`, `Application/Trading/Portfolio/`, `BotTickExecutor.Portfolio.cs`. A bot takes a free
+    coin, holds it, and closes when the book drops or flips it or the size is 50% off (once a day at most). Order size =
+    weight x 40 x `QuoteNotionalPerTrade`. A coin that ended on its bracket is barred for 7 days. Same risk path.
+  - **Bots:** `scripts/portfolio_bots.sql` created `portfolio-01..40` in the dev database: Sandbox, 100 USDT each (4,000 capital;
+    the demo account held 4,983 on 12-27), **Paused**. Start or pause them together on `/portfolio`.
+  - **Dev ceilings raised** for every Sandbox and Paper bot: order 400, fleet 50 positions, 3,500 USDT, daily loss 200. Each
+    scanner bot keeps its own 25 USDT order limit. Keep the scanner fleet paused while the portfolio runs.
+  - **Fixed on the way:** bots ticking in parallel lost their tick when another had already stored the same candles.
+  - **Verified:** backend 139, ML 487, frontend `npm run check`. In Docker, forty Paper bots opened forty different coins within
+    two candles; a changed test book closed exactly the 4 affected positions and refilled them. Test bots were soft-deleted.
+  - **Not verified:** any order on the testnet, including whether it accepts the far bracket levels (long -80%/+200%,
+    short +100%/-90%). If it refuses, the bot closes the position at once and bars the coin for 7 days: check the first bot.
+  - **Next:** start one bot, check its bracket, then the rest. After ~90 days compare the shadow model with the book.
 - **2026-12-30 — Fundamental data sources reviewed (no download, no training)**
   - Report: `docs/research/lanes/L11_fundamental_sources.md`. No free source is both broad and point-in-time.
   - Free and testable: DefiLlama fees (at most 36-51% of our universe, backfilled, needs a reviewed ticker map). Strongest
