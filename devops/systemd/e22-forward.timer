@@ -1,0 +1,12 @@
+# Install:  cp devops/systemd/e22-forward.* ~/.config/systemd/user/ && systemctl --user daemon-reload
+#           systemctl --user enable --now e22-forward.timer
+# Remove:   systemctl --user disable --now e22-forward.timer
+[Unit]
+Description=Daily mom28-v1 paper book, just after the UTC day closes
+
+[Timer]
+OnCalendar=*-*-* 00:05:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
