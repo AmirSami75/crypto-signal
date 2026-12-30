@@ -102,6 +102,9 @@ services:
       # with the change being compiled. The dev restore keeps the audit off so `dotnet watch` stays
       # about code, not about advisories published since the image was built.
       NuGetAudit: "false"
+      # Build output stays inside the container. In the mounted obj/ folder an IDE on the host restores its
+      # own package paths over the container's, and the API (with every bot) then fails to start.
+      ArtifactsPath: /tmp/artifacts
       # Bybit is a futures demo venue; allow leverage only in the local demo stack.
       Trading__Risk__SpotOnly: "false"
       Trading__Risk__MaxLeverage: "5"
