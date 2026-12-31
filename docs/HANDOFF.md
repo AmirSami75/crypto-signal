@@ -72,14 +72,21 @@ Autonomous crypto futures-trading platform:
     (it was 0). Backend 140 passed.
   - **All forty bots, 12:07 UTC:** 40 different coins (22 long, 18 short, 1,148 USDT), every bracket placed, none refused,
     coin picked in at most 2 s.
-  - **Not verified:** a daily rebalance on the testnet.
+  - **First daily rebalance, 2026-12-31 00:15-00:20 UTC:** 4 closed, 4 opened, none refused; every position matches the book.
+    At 08:35 UTC the 40 positions, their 80 bracket orders and the fees equalled the venue's own records.
+  - **Open:** nine positions of paused `fleet-*` bots (ALICE, CATI, BLESS) are still at the venue without a stop order. A paused
+    bot does not watch its own stop. Close them by hand at the venue, then settle the nine rows.
   - **First page `/live`** (`LivePage.tsx`, `GET /api/v1/bot/portfolio/live`, polled every 3 s): net P&L of the sandbox
     portfolio bots at live prices, curve against Bitcoin, one tile per bot, alerts, last events. `/` leads there; accounts
     without `Bot.Get` go to `/overview`. Scanner bots are left out. **Funding is not in the P&L**: the platform does not record it.
     `PortfolioEquityRecorder` stores a point every 5 minutes in `PortfolioEquityPoints` (new migration), never at old prices.
   - **Dev API builds into `/tmp/artifacts`:** VS Code's C# extension restored packages into the shared `obj/` and stopped the
     API from starting (2 minutes down on 2026-12-30, 12:16 UTC).
-  - **Next:** start the other 39, check them after the 00:12 UTC book. After ~90 days compare the shadow model with the book.
+  - **Live chart per bot (2026-12-31):** a tile on `/live` opens `BotChartModal`; `/bots/:id/monitor` shows the same
+    `PositionChart` (it replaced `LivePriceCard`). Candles on the bot's timeframe or 5m/15m/1h/4h, entry, take-profit, stop, result
+    in percent and dollars, read every 3 s. `GET /charts/{venue}/candles?forming=true` adds the moving candle; bots still
+    read closed candles only. A level too far away is pinned to the edge with an arrow, or it would flatten the candles.
+  - **Next:** let the week run and compare it with E23. After ~90 days compare the shadow model with the book.
 - **2026-12-30 — Fundamental data sources reviewed (no download, no training)**
   - Report: `docs/research/lanes/L11_fundamental_sources.md`. No free source is both broad and point-in-time.
   - Free and testable: DefiLlama fees (at most 36-51% of our universe, backfilled, needs a reviewed ticker map). Strongest
@@ -503,7 +510,7 @@ Autonomous crypto futures-trading platform:
     venue truth and `ExchangeOrders.AverageFillPrice` backfilled. No further divergence is expected now.
   - **Wildcard symbol reaching the charts endpoint.** A scanner bot's symbol is `*`, and the monitor's
     price panel passed it straight to `/api/v1/charts/{venue}/candles`, so the venue answered
-    `400 (Bad Request)` and the card showed that raw text. `LivePriceCard` now charts the market the bot
+    `400 (Bad Request)` and the card showed that raw text. `LivePriceCard` (now `PositionChart`) charts the market the bot
     actually holds (`openPositions[0].symbol`) and falls back to BTCUSDT while flat; the overview's
     `MarketPulse` does the same for `*`. The endpoint also refuses `*` up front with a clear message
     instead of relaying the venue's 400 and a 500 stack trace. `npm run check` (77 files) and
