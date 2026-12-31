@@ -1031,6 +1031,8 @@ export type ChartCandle = {
   high: number
   low: number
   close: number
+  /** In the coin, not in dollars. */
+  volume: number
 }
 
 export type MlModelInfo = {

@@ -1304,7 +1304,22 @@ export const fa = {
     failed: 'نمودار خوانده نشد:',
     entryOutOfView: 'لحظهٔ ورود قدیمی‌تر از این بازه است؛ برای دیدنش تایم‌فریم بزرگ‌تری بزنید',
     toMonitor: 'پایش کامل ربات',
-    ohlc: { open: 'باز', high: 'سقف', low: 'کف', close: 'بسته' },
+    ohlc: { time: 'زمان', open: 'باز', high: 'سقف', low: 'کف', close: 'بسته' },
+    indicators: 'اندیکاتور',
+    tools: {
+      title: 'رسم',
+      segment: 'خط روند',
+      rayLine: 'نیم‌خط',
+      horizontalStraightLine: 'خط افقی',
+      parallelStraightLine: 'کانال',
+      fibonacciLine: 'فیبوناچی',
+      brush: 'قلم',
+    },
+    drawing: 'روی نمودار بزنید تا نقطه‌ها گذاشته شوند؛ برای انصراف، همان ابزار را دوباره بزنید',
+    drawn: 'رسم‌ها فقط در همین مرورگر می‌مانند و روی کار ربات اثری ندارند',
+    removeSelected: 'حذف انتخاب‌شده',
+    clear: 'پاک کردن رسم‌ها',
+    latest: 'آخرین کندل',
   },
 
   portfolio: {

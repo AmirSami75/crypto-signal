@@ -5,7 +5,7 @@ import type { BotDetail, BotPosition } from '../../lib/apiTypes'
 import { cadenceText, dateTimeText, moneyText, priceText, quantityText, signedMoneyText, signedPercentText } from '../../lib/tradingFormat'
 import { useInterval } from '../../lib/useInterval'
 import { useResource } from '../../lib/useResource'
-import { CandlePlot } from './CandlePlot'
+import { CandlePlot, Toggle } from './CandlePlot'
 
 const INTERVALS = ['5m', '15m', '1h', '4h']
 const CANDLES = 300
@@ -37,15 +37,9 @@ export function PositionChart({ bot }: { bot: BotDetail }) {
         </span>
         <span className="flex gap-1" role="group" aria-label={fa.monitor.intervalLabel}>
           {(INTERVALS.includes(bot.interval) ? INTERVALS : [bot.interval, ...INTERVALS]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === interval}
-              onClick={() => setInterval(option)}
-              className={`ck-num cursor-pointer border px-2 py-0.5 ${option === interval ? 'ck-mint border-current' : 'ck-border ck-muted hover:brightness-125'}`}
-            >
-              {option}
-            </button>
+            <Toggle key={option} isOn={option === interval} onClick={() => setInterval(option)}>
+              <span className="ck-num">{option}</span>
+            </Toggle>
           ))}
         </span>
       </header>
@@ -132,13 +126,15 @@ function ChartBody({
       </div>
 
       <CandlePlot
+        symbol={symbol}
+        interval={interval}
         candles={data}
         entry={
           position && { price: position.averageEntryPrice, at: position.openedAt, isLong: position.direction === 'Long' }
         }
         levels={[
-          ...(stopLoss != null ? [{ name: fa.positionChart.stopLoss, value: stopLoss, color: 'var(--ck-coral)' }] : []),
-          ...(takeProfit != null ? [{ name: fa.positionChart.takeProfit, value: takeProfit, color: 'var(--ck-green)' }] : []),
+          ...(stopLoss != null ? [{ name: fa.positionChart.stopLoss, value: stopLoss, color: '--ck-coral' }] : []),
+          ...(takeProfit != null ? [{ name: fa.positionChart.takeProfit, value: takeProfit, color: '--ck-green' }] : []),
         ]}
         ariaLabel={`${symbol} ${interval} ${fa.positionChart.price} ${priceText(price)}`}
       />
