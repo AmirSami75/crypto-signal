@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using CryptoSignal.Api.Application.Markers;
 using CryptoSignal.Api.Application.Trading.Abstractions;
+using CryptoSignal.Api.Application.Trading.Models;
 using CryptoSignal.Api.Domain.Enums.Trading;
 using CryptoSignal.Api.Domain.Models.Trading;
 using CryptoSignal.Auth.API.Attributes.Permissions;
@@ -40,7 +41,8 @@ public class MarketChartsController(IMarketDataSourceResolver marketData) : Base
         [FromRoute] string venue,
         [FromQuery] string symbol,
         [FromQuery] string interval = "1h",
-        [FromQuery] int limit = 96)
+        [FromQuery] int limit = 96,
+        [FromQuery] bool forming = false)
     {
         if (!Enum.TryParse<MarketVenue>(venue, ignoreCase: true, out var parsedVenue))
             throw new BadRequestException($"unknown venue '{venue}'");
@@ -55,9 +57,15 @@ public class MarketChartsController(IMarketDataSourceResolver marketData) : Base
         // paged source for unbounded pages.
         limit = Math.Clamp(limit, 10, 300);
 
-        var window = await marketData
-            .Resolve(parsedVenue)
-            .GetClosedCandlesAsync(symbol, interval, limit, ct);
+        var source = marketData.Resolve(parsedVenue);
+        var closed = source.GetClosedCandlesAsync(symbol, interval, limit, ct);
+        var moving = forming ? source.GetFormingCandleAsync(symbol, interval, ct) : Task.FromResult<MarketCandleData?>(null);
+        await Task.WhenAll(closed, moving);
+
+        IEnumerable<MarketCandleData> window = await closed;
+        // Two reads: across a boundary the moving candle may already be among the closed ones.
+        if (await moving is { } last && last.OpenTime > window.Last().OpenTime)
+            window = window.Append(last);
 
         return window
             .Select(c => new ChartCandleDto(c.OpenTime.UtcDateTime, c.Open, c.High, c.Low, c.Close))

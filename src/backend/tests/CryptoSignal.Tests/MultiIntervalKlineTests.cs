@@ -80,4 +80,19 @@ public sealed class MultiIntervalKlineTests
         Assert.Contains("interval=4h", sent.RequestUri!.Query);
         Assert.Contains("symbol=BTCUSDT", sent.RequestUri.Query);
     }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(-1, false)] // the venue has not opened the next candle yet
+    public async Task Only_a_candle_that_is_still_open_counts_as_forming(int closesInMinutes, bool expected)
+    {
+        var closes = DateTimeOffset.UtcNow.AddMinutes(closesInMinutes);
+        var handler = new FakeHttpMessageHandler();
+        handler.Respond("/fapi/v1/klines", HttpStatusCode.OK,
+            "[" + Kline(closes.AddMinutes(-5).ToUnixTimeMilliseconds(), closes.ToUnixTimeMilliseconds()) + "]");
+
+        var forming = await MakeSource(handler).GetFormingCandleAsync("BTCUSDT", "5m", CancellationToken.None);
+
+        Assert.Equal(expected, forming is not null);
+    }
 }
