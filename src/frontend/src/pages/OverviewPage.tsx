@@ -548,7 +548,7 @@ function Flow({ steps, muted = false }: { steps: readonly string[]; muted?: bool
 /**
  * Live candle panel for the market the fleet is currently pointed at.
  *
- * Same polling discipline as the monitor page's `LivePriceCard` — venue candles through our API,
+ * Same polling discipline as the monitor page's `PositionChart` — venue candles through our API,
  * own interval, refresh on a timer — but summary-shaped: one large last price with its window
  * direction, and a compact chart. The overview glances; the monitor interrogates.
  */

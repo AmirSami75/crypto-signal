@@ -17,7 +17,7 @@ import {
   normalizeMode,
   reasonCodeLabel,
 } from '../components/trading/TradingBadges'
-import { LivePriceCard } from '../components/trading/LivePriceCard'
+import { PositionChart } from '../components/trading/PositionChart'
 import { fa } from '../i18n/fa'
 import { useInterval } from '../lib/useInterval'
 import { api } from '../lib/api'
@@ -287,7 +287,7 @@ export function BotMonitorPage() {
       )}
 
       {/* Live price for the bot's market */}
-      <LivePriceCard bot={bot} />
+      <PositionChart bot={bot} />
 
       {/* Position + run */}
       <section className="rounded-xl border border-line bg-surface p-5">

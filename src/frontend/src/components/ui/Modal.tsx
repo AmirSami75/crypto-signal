@@ -44,7 +44,7 @@ export function Modal({
   children: ReactNode
   /** Pinned to the bottom of the panel, outside the scrolling body — where the actions belong. */
   footer?: ReactNode
-  size?: 'md' | 'lg'
+  size?: 'md' | 'lg' | 'xl'
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
@@ -141,7 +141,7 @@ export function Modal({
           // wastes a third of the width a form needs.
           'rounded-t-md sm:rounded-md',
           'before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-px before:bg-linear-to-l before:from-transparent before:via-accent/70 before:to-transparent',
-          size === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-xl',
+          { md: 'sm:max-w-xl', lg: 'sm:max-w-3xl', xl: 'sm:max-w-6xl' }[size],
         ].join(' ')}
       >
         <header className="flex shrink-0 items-start gap-3 border-b border-line bg-surface-raised/45 px-5 py-4 sm:px-6">

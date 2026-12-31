@@ -13,8 +13,8 @@ const SERIES = [
   { key: 'btc', color: '#3b8fe8', label: fa.live.chartBtc },
 ] as const
 
-/** 3 to 6 round steps that cover the range, zero always among them. */
-function ticks(min: number, max: number): number[] {
+/** 3 to 6 round steps that cover the range; zero is one of them when it is in the range. */
+export function ticks(min: number, max: number): number[] {
   const raw = (max - min) / 4
   const unit = 10 ** Math.floor(Math.log10(raw))
   const step = [1, 2, 5, 10].map((m) => m * unit).find((s) => s >= raw) ?? raw

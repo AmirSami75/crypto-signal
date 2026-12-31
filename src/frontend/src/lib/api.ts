@@ -644,8 +644,12 @@ export const api = {
 
   /** Venue candles routed through the API (the venue sends no CORS headers to browsers). */
   charts: {
-    candles: (venue: string, symbol: string, interval: string, limit: number, signal?: AbortSignal) =>
-      request<ChartCandle[]>(`/api/v1/charts/${venue}/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`, { signal }),
+    /** `forming` adds the candle that is still moving, as the last one. */
+    candles: (venue: string, symbol: string, interval: string, limit: number, signal?: AbortSignal, forming = false) =>
+      request<ChartCandle[]>(
+        `/api/v1/charts/${venue}/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}&forming=${forming}`,
+        { signal },
+      ),
   },
 
   /** Live metadata for the model the engine currently serves. */
