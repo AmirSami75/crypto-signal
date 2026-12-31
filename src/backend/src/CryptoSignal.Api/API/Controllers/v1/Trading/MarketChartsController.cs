@@ -19,7 +19,8 @@ public sealed record ChartCandleDto(
     decimal Open,
     decimal High,
     decimal Low,
-    decimal Close);
+    decimal Close,
+    decimal Volume);
 
 /// <summary>
 /// Read-only candle feed for dashboard charts.
@@ -68,7 +69,7 @@ public class MarketChartsController(IMarketDataSourceResolver marketData) : Base
             window = window.Append(last);
 
         return window
-            .Select(c => new ChartCandleDto(c.OpenTime.UtcDateTime, c.Open, c.High, c.Low, c.Close))
+            .Select(c => new ChartCandleDto(c.OpenTime.UtcDateTime, c.Open, c.High, c.Low, c.Close, c.Volume))
             .ToList();
     }
 }

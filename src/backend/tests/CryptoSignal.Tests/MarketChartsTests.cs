@@ -17,7 +17,7 @@ public sealed class MarketChartsTests
     {
         var start = DateTimeOffset.UtcNow.AddMinutes(-20);
         MarketCandleData Candle(int minutes, decimal close) =>
-            new(start.AddMinutes(minutes), start.AddMinutes(minutes + 5), close, close, close, close, 1m);
+            new(start.AddMinutes(minutes), start.AddMinutes(minutes + 5), close, close, close, close, close * 10);
         var source = new Mock<IMarketDataSource>();
         source.Setup(s => s.GetClosedCandlesAsync("AUSDT", "5m", 96, It.IsAny<CancellationToken>()))
             .ReturnsAsync([Candle(0, 1m), Candle(5, 2m)]);
@@ -30,5 +30,6 @@ public sealed class MarketChartsTests
             CancellationToken.None, "BinanceFuturesTestnet", "AUSDT", "5m", forming: forming);
 
         Assert.Equal(closes.Select(c => (decimal)c), answer.Data!.Select(c => c.Close));
+        Assert.All(answer.Data!, c => Assert.Equal(c.Close * 10, c.Volume));
     }
 }
