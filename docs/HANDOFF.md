@@ -86,6 +86,14 @@ Autonomous crypto futures-trading platform:
     `PositionChart` (it replaced `LivePriceCard`). Candles on the bot's timeframe or 5m/15m/1h/4h, entry, take-profit, stop, result
     in percent and dollars, read every 3 s. `GET /charts/{venue}/candles?forming=true` adds the moving candle; bots still
     read closed candles only. A level too far away is pinned to the edge with an arrow, or it would flatten the candles.
+  - **The chart is KLineChart (2026-12-31):** `CandlePlot.tsx` now draws with `klinecharts` 10 (Apache-2.0, no dependencies)
+    instead of our own SVG: pan, zoom, eight indicators (EMA, MA, BOLL, SAR, VOL, RSI, MACD, KDJ) and six drawing tools. The
+    position's entry, stop, take-profit and price are one overlay, `positionLevels.ts`. Indicator choice and drawings (per
+    symbol) stay in the browser, `lib/chartStorage.ts`; bots never read them. The library doubles the MACD histogram, so
+    we halve it to match Binance. `ChartCandleDto` now carries `Volume`, in the coin and not in dollars; EMA and VOL are on
+    by default. `npm test` covers the stored drawings.
+  - **README rewritten (2026-12-31):** infrastructure, daily and per-candle flow, safety and research results. Known gap it
+    names: only the dev overlay runs the `portfolio` worker.
   - **Next:** let the week run and compare it with E23. After ~90 days compare the shadow model with the book.
 - **2026-12-30 — Fundamental data sources reviewed (no download, no training)**
   - Report: `docs/research/lanes/L11_fundamental_sources.md`. No free source is both broad and point-in-time.
