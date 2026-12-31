@@ -17,8 +17,9 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={[
-        'grid size-9 shrink-0 place-items-center rounded-xl text-ink-muted',
-        'transition-colors hover:bg-surface-muted hover:text-ink',
+        'grid size-9 shrink-0 place-items-center rounded-md border border-transparent text-ink-muted',
+        'transition-colors hover:border-line hover:bg-surface-muted hover:text-ink',
+        'aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent-ink',
         'disabled:cursor-not-allowed disabled:opacity-55',
         className,
       ].join(' ')}

@@ -16,6 +16,9 @@ import type {
   DevErrorPayload,
   ExchangeConnection,
   ExchangeConnectionInput,
+  FleetOverview,
+  PortfolioBook,
+  PortfolioLive,
   ChartCandle,
   MlModelInfo,
   OutcomeReport,
@@ -242,6 +245,11 @@ let onAuthFailure: (() => void) | null = null
 
 export function setAuthToken(token: string | null): void {
   authToken = token
+}
+
+/** The bearer token in hand, for transports that cannot go through `request()` (the fleet websocket). */
+export function getAuthToken(): string | null {
+  return authToken
 }
 
 export function setAuthFailureHandler(handler: (() => void) | null): void {
@@ -611,6 +619,18 @@ export const api = {
      */
     tearsheet: (id: string, days: number, signal?: AbortSignal) =>
       request<BotTearsheet>(`/api/v1/bot/${id}/tearsheet${queryString({ days })}`, { signal }),
+
+    /**
+     * The god's-eye fleet wall: every bot's live state, the fleet totals, the shared knowledge board
+     * and the decision feed, in one read. The fleet page polls it.
+     */
+    fleet: (signal?: AbortSignal) => request<FleetOverview>('/api/v1/bot/fleet', { signal }),
+
+    /** The day's portfolio book and the fundamental and on-chain readings beside it. */
+    portfolio: (signal?: AbortSignal) => request<PortfolioBook>('/api/v1/bot/portfolio', { signal }),
+
+    /** What the portfolio bots hold and have earned at live prices. The first page polls it. */
+    portfolioLive: (signal?: AbortSignal) => request<PortfolioLive>('/api/v1/bot/portfolio/live', { signal }),
   },
 
 
@@ -624,8 +644,12 @@ export const api = {
 
   /** Venue candles routed through the API (the venue sends no CORS headers to browsers). */
   charts: {
-    candles: (venue: string, symbol: string, interval: string, limit: number, signal?: AbortSignal) =>
-      request<ChartCandle[]>(`/api/v1/charts/${venue}/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`, { signal }),
+    /** `forming` adds the candle that is still moving, as the last one. */
+    candles: (venue: string, symbol: string, interval: string, limit: number, signal?: AbortSignal, forming = false) =>
+      request<ChartCandle[]>(
+        `/api/v1/charts/${venue}/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}&forming=${forming}`,
+        { signal },
+      ),
   },
 
   /** Live metadata for the model the engine currently serves. */

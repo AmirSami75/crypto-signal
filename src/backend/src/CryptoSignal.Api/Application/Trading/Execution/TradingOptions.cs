@@ -25,6 +25,17 @@ public sealed class TradingOptions
     /// <summary>Bots evaluated per cycle. Bounds the work one slow cycle can queue up.</summary>
     public int MaxBotsPerCycle { get; init; } = 20;
 
+    /// <summary>
+    /// How many of the due bots may tick at the same time inside one cycle.
+    /// </summary>
+    /// <remarks>
+    /// One is the original sequential loop. A fleet sets it higher so that a single slow venue call does
+    /// not queue every other bot behind it; the ceiling is what keeps a fleet tick from turning into a
+    /// burst the venue would rate-limit. Mutual exclusion is per bot (the executor's advisory lock), so
+    /// parallelism here cannot double-trade one bot.
+    /// </remarks>
+    public int MaxParallelTicks { get; init; } = 1;
+
     /// <summary>Closed candles requested per evaluation. Must satisfy the engine's minimum window.</summary>
     public int CandleWindowSize { get; init; } = 300;
 
@@ -77,4 +88,38 @@ public sealed class TradingOptions
     /// candles that no longer describe the market; claiming it would be trading a stale level.
     /// </summary>
     public int ScannerMaxSignalAgeMinutes { get; init; } = 30;
+
+    /// <summary>
+    /// How many ranked proposals one tick considers. The tick walks them in order and takes the first
+    /// whose bracket is representable on the venue's grid; one is not enough because the top proposal is
+    /// frequently a market whose ATR is smaller than a tick.
+    /// </summary>
+    public int ScannerCandidateDepth { get; init; } = 12;
+
+    /// <summary>
+    /// Candles a scanner bot must wait before re-entering a market it just traded. Without it the bot
+    /// re-claims the same symbol on the very next tick (SKYAIUSDT was entered ten times in one day),
+    /// which turns one bad call into a run of identical bad calls.
+    /// </summary>
+    public int ScannerSymbolCooldownCandles { get; init; } = 3;
+
+    /// <summary>
+    /// When the resolved broker can hold a bracket at the venue, let it: the take-profit and stop-loss
+    /// rest there and fill at their own level instead of at market after a candle shows the breach.
+    /// Off leaves the old candle-driven exits in charge (and on venues without the capability).
+    /// </summary>
+    public bool VenueBracketOrders { get; init; } = true;
+
+    /// <summary>
+    /// Narrowest stop-loss a ScannerBot may take, in venue ticks. Below this the ATR bracket quantises
+    /// onto the entry price and the position stops out on the next candle — a distance the venue cannot
+    /// represent is not a stop. Eight ticks leaves the quantisation error under ~12% of the stop.
+    /// </summary>
+    public int ScannerMinimumStopTicks { get; init; } = 8;
+
+    /// <summary>
+    /// The daily portfolio book written by the ML side's portfolio worker. Empty means portfolio bots hold
+    /// what they have and open nothing.
+    /// </summary>
+    public string? PortfolioBookPath { get; init; }
 }

@@ -26,6 +26,10 @@ grpc = [
   "grpcio-reflection>=1.81,<1.82",
   "protobuf>=6.31.1,<7",
 ]
+portfolio = [
+  "lightgbm>=4.6,<5",
+  "requests>=2.32,<3",
+]
 dev = [
   "grpcio-tools>=1.81,<1.82",
   "pytest>=8.0,<9",

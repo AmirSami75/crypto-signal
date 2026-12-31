@@ -9,9 +9,17 @@ export const ROUTES = {
   register: '/register',
   changePassword: '/change-password',
 
+  /** Sends each account to the first page it may read. */
+  home: '/',
+  /** The first page: the portfolio bots' live result, positions and alerts. */
+  live: '/live',
   overview: '/overview',
   /** The operator's live desk: fleet, scanner proposals and the audit tail on one screen. */
   desk: '/desk',
+  /** The god's-eye fleet wall: every bot live, the shared knowledge board, the signal pulse. */
+  fleet: '/fleet',
+  /** The daily portfolio book, its forty bots, and fundamental and on-chain readings. */
+  portfolio: '/portfolio',
 
   signal: '/signal',
   bots: '/bots',

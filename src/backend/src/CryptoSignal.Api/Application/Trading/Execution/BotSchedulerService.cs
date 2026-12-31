@@ -84,22 +84,23 @@ public sealed class BotSchedulerService(
 
     private async Task RunCycleAsync(CancellationToken stoppingToken)
     {
+        var settings = options.Value;
         var dueBots = await FindDueBotsAsync(stoppingToken);
         if (dueBots.Count == 0)
             return;
 
         logger.LogDebug("Bot scheduler found {Count} due bot(s)", dueBots.Count);
 
-        // Sequential on purpose. Each tick talks to the engine and possibly a venue, and running them one
-        // at a time keeps the load on both predictable and the logs readable. Bots are independent, so
-        // parallelism buys latency the cadence does not need.
-        foreach (var botId in dueBots)
-        {
-            if (stoppingToken.IsCancellationRequested)
-                break;
-
-            await RunOneBotAsync(botId, stoppingToken);
-        }
+        // Bounded parallel on purpose. Each tick talks to the engine and possibly a venue; run one after
+        // another, a fleet spends its cadence waiting in line behind whichever bot drew a slow response.
+        // Bots are independent — mutual exclusion is the executor's per-bot advisory lock, not this loop —
+        // so a small degree of parallelism removes the queue without turning a fleet tick into a burst
+        // the venue would rate-limit. MaxParallelTicks = 1 restores the original sequential loop.
+        var parallel = Math.Clamp(settings.MaxParallelTicks, 1, Math.Max(1, dueBots.Count));
+        await Parallel.ForEachAsync(
+            dueBots,
+            new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = stoppingToken },
+            async (botId, cancellationToken) => await RunOneBotAsync(botId, cancellationToken));
     }
 
     private async Task<List<Guid>> FindDueBotsAsync(CancellationToken stoppingToken)

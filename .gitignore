@@ -62,3 +62,10 @@ tmp/
 
 # Model-league campaign output written by scripts/model_league (logs, never sources)
 src/signal-ml/scripts/artifacts/
+
+# Research datasets and fitted research models: gigabytes, rebuilt by the scripts beside them
+src/signal-ml/research_lab/artifacts/*.parquet
+src/signal-ml/research_lab/artifacts/*.joblib
+
+# Server addresses and access notes; this repository is public
+*.local.md

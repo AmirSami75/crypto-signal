@@ -75,4 +75,19 @@ public sealed class TradingRiskOptions
     /// pin its own. Unlike the numeric limits, an empty allowlist here cannot be a silent overspend.
     /// </summary>
     public string[] ApprovedModelVersions { get; init; } = [];
+
+    /// <summary>
+    /// Most positions every bot in an operating mode may hold together. Per-bot limits cannot see a
+    /// fleet; this is the ceiling that turns forty single-position bots into a bounded book. Zero denies.
+    /// </summary>
+    public int FleetMaxOpenPositions { get; init; }
+
+    /// <summary>Gross entry notional the whole operating-mode fleet may hold at once. Zero denies.</summary>
+    public decimal FleetMaxOpenNotional { get; init; }
+
+    /// <summary>Most fleet bots that may hold the same market at once. Zero denies.</summary>
+    public int FleetMaxSymbolPositions { get; init; }
+
+    /// <summary>Fleet-wide realised loss for the UTC day that stops new fleet entries. Zero denies.</summary>
+    public decimal FleetMaxDailyLoss { get; init; }
 }

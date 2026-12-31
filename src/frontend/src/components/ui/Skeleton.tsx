@@ -5,5 +5,5 @@
  * the layout to jump — which is the one thing a skeleton exists to prevent.
  */
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <span aria-hidden="true" className={`block animate-pulse rounded-lg bg-surface-muted ${className}`} />
+  return <span aria-hidden="true" className={`skel block rounded-md ${className}`} />
 }

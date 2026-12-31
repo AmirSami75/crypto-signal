@@ -82,7 +82,7 @@ export function PasswordRules({ password, confirmPassword, className = '' }: Pas
   }
 
   return (
-    <div className={`rounded-xl border border-line bg-surface-muted p-3.5 ${className}`}>
+    <div className={`rounded-md border border-line bg-surface-muted/80 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${className}`}>
       <p className="micro-label">{fa.passwordRules.title}</p>
 
       {/*
@@ -98,7 +98,7 @@ export function PasswordRules({ password, confirmPassword, className = '' }: Pas
               {row.suffix && (
                 <>
                   {' '}
-                  <span className="num rounded-md border border-line bg-surface px-1.5 py-0.5 tracking-wider text-ink-soft">
+                  <span className="num rounded-[2px] border border-line bg-surface px-1.5 py-0.5 tracking-wider text-ink-soft">
                     {row.suffix}
                   </span>
                 </>
@@ -117,7 +117,7 @@ function RuleIcon({ met }: { met: boolean }) {
       // The icon is decorative: the colour change plus the live region already convey state, and a
       // screen reader reading "check mark" before each of six rows is noise.
       aria-hidden="true"
-      className={`mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-full border ${
+      className={`mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-[2px] border ${
         met ? 'border-success bg-success/15 text-success-ink' : 'border-line-strong text-transparent'
       }`}
     >

@@ -15,26 +15,27 @@ type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent-fill text-accent-on hover:bg-accent-fill-hover disabled:hover:bg-accent-fill',
+  primary:
+    'border-accent-fill bg-accent-fill text-accent-on hover:border-accent-fill-hover hover:bg-accent-fill-hover disabled:hover:border-accent-fill disabled:hover:bg-accent-fill',
   secondary:
-    'bg-surface-muted text-accent-ink hover:bg-line/70 disabled:hover:bg-surface-muted',
+    'border-accent/35 bg-accent/8 text-accent-ink hover:border-accent/60 hover:bg-accent/14 disabled:hover:border-accent/35 disabled:hover:bg-accent/8',
   outline:
-    'border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-muted disabled:hover:border-line disabled:hover:bg-surface',
-  ghost: 'text-ink-soft hover:bg-surface-muted hover:text-ink disabled:hover:bg-transparent',
-  // Soft rather than filled, in both themes: a filled red needs a different foreground in light and
-  // dark, and a destructive action reads clearly enough as a tinted outline.
+    'border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-muted disabled:hover:border-line disabled:hover:bg-surface',
+  ghost:
+    'border-transparent bg-transparent text-ink-soft hover:border-line hover:bg-surface-muted hover:text-ink disabled:hover:border-transparent disabled:hover:bg-transparent',
+  // Soft danger treatment in both themes: a red-tinted HUD border reads clearly without a loud fill.
   danger:
-    'border border-danger/30 bg-danger/8 text-danger-ink hover:border-danger/55 hover:bg-danger/12 disabled:hover:border-danger/30 disabled:hover:bg-danger/8',
+    'border-danger/45 bg-danger/8 text-danger-ink hover:border-danger/75 hover:bg-danger/14 disabled:hover:border-danger/45 disabled:hover:bg-danger/8',
 }
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-9 gap-1.5 px-3.5 text-[0.8125rem]',
-  md: 'h-11 gap-2 px-5 text-sm',
-  lg: 'h-12 gap-2 px-6 text-[0.9375rem]',
+  sm: 'h-9 gap-1.5 px-3 text-[0.8125rem]',
+  md: 'h-10 gap-2 px-4 text-sm',
+  lg: 'h-11 gap-2 px-5 text-[0.9375rem]',
 }
 
 const BASE = [
-  'inline-flex shrink-0 items-center justify-center rounded-xl font-medium',
+  'hud-btn rounded-md shrink-0',
   'transition-colors select-none',
   'disabled:cursor-not-allowed disabled:opacity-55',
 ].join(' ')

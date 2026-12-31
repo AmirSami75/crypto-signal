@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using CryptoSignal.Api.Domain.Models.Trading;
 
 namespace CryptoSignal.Api.Application.Trading.Execution;
 
@@ -51,5 +52,25 @@ public static class TradingIdentifiers
         Span<byte> bytes = stackalloc byte[16];
         botId.TryWriteBytes(bytes);
         return BitConverter.ToInt64(bytes[..8]) ^ BitConverter.ToInt64(bytes[8..]);
+    }
+
+    /// <summary>
+    /// A stable 64-bit advisory-lock key for one (exchange connection, symbol) entry slot.
+    /// </summary>
+    /// <remarks>
+    /// Serialises entries on a symbol already held (or being opened) on the same shared exchange
+    /// connection. Several fleet bots tick in parallel on one proposal; a plain DB check without this
+    /// lock still lets them all read "no open position" before the first one writes its row, which is
+    /// how seven bots stacked BIGTIMEUSDT on 2026-12-27. The hash sits in its own namespace so it does
+    /// not collide with the per-bot lock key in normal operation.
+    /// </remarks>
+    public static long EntrySymbolLockKey(TradingBot bot, string symbol)
+    {
+        var connection = bot.ExchangeConnectionId?.ToString("N")
+                         ?? $"unpinned:{bot.UserCreatedId:N}:{bot.OperatingMode}:{bot.Venue}";
+        var material = $"entry-symbol:{bot.OperatingMode}:{bot.Venue}:{connection}:" +
+                       symbol.Trim().ToUpperInvariant();
+        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(material));
+        return BitConverter.ToInt64(hash, 0);
     }
 }

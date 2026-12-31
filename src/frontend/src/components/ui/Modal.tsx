@@ -44,7 +44,7 @@ export function Modal({
   children: ReactNode
   /** Pinned to the bottom of the panel, outside the scrolling body — where the actions belong. */
   footer?: ReactNode
-  size?: 'md' | 'lg'
+  size?: 'md' | 'lg' | 'xl'
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
@@ -126,7 +126,7 @@ export function Modal({
     // Above the mobile drawer's z-50 rather than merely equal to it: a dialog opened while the drawer
     // is still mounted must not race it on DOM order.
     <div className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6">
-      <div className="fixed inset-0 bg-scrim" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 bg-scrim backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
 
       <div
         ref={panelRef}
@@ -136,15 +136,15 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={[
-          'relative flex max-h-[92dvh] w-full flex-col bg-surface shadow-float outline-none',
+          'relative flex max-h-[92dvh] w-full flex-col border border-line bg-surface shadow-float outline-none',
           // Full-bleed sheet on a phone, floating card above it: at 375px a centred card with margins
           // wastes a third of the width a form needs.
-          'rounded-t-2xl sm:rounded-2xl',
-          'border border-line',
-          size === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-xl',
+          'rounded-t-md sm:rounded-md',
+          'before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-px before:bg-linear-to-l before:from-transparent before:via-accent/70 before:to-transparent',
+          { md: 'sm:max-w-xl', lg: 'sm:max-w-3xl', xl: 'sm:max-w-6xl' }[size],
         ].join(' ')}
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <header className="flex shrink-0 items-start gap-3 border-b border-line bg-surface-raised/45 px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-base font-semibold text-ink">
               {title}
@@ -165,7 +165,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
 
         {footer && (
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-5 py-4 sm:px-6">
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line bg-surface-muted/35 px-5 py-4 sm:px-6">
             {footer}
           </footer>
         )}

@@ -316,6 +316,8 @@ export type PositionCloseReasonName =
   | 'KillSwitch'
   | 'BotStopped'
   | 'Liquidation'
+  | 'Unprotected'
+  | 'Rebalanced'
 
 export type OrderIntentStatusName =
   | 'Draft'
@@ -493,7 +495,99 @@ export type ExchangeConnectionInput = {
   apiSecret: string
 }
 
-export type BotKindName = 'Model' | 'Scanner'
+export type BotKindName = 'Model' | 'Scanner' | 'Portfolio'
+
+/** One coin of the day's book; `weight` is a signed share of capital, negative for a short. */
+export type PortfolioTarget = {
+  symbol: string
+  coin: string
+  weight: number
+  price: number
+  dailyVolatility: number | null
+  momentum28d: number | null
+  trendShare: number | null
+}
+
+export type CoinFundamentals = {
+  coin: string
+  fees30d: number | null
+  feeGrowth: number | null
+  activeAddresses: number | null
+  addressGrowth: number | null
+  marketCap: number | null
+}
+
+export type PortfolioBook = {
+  rule: string
+  day: string
+  generatedAt: string
+  validUntil: string
+  slots: number
+  gross: number
+  targets: PortfolioTarget[]
+  fundamentals: {
+    market: { btcChange60d: number | null; stablecoinUsd: number | null; stablecoinGrowth30d: number | null }
+    coins: CoinFundamentals[]
+    sources: { name: string; url: string; gives: string; license: string }[]
+    unavailable: string[]
+  }
+}
+
+export type PortfolioLiveBot = {
+  id: string
+  name: string
+  status: BotStatusName
+  symbol: string | null
+  direction: TradeDirectionName | null
+  entryPrice: number | null
+  price: number | null
+  notional: number | null
+  pnl: number | null
+}
+
+export type PortfolioAlertCode =
+  | 'PricesStale'
+  | 'BookMissing'
+  | 'BookExpired'
+  | 'BotFaulted'
+  | 'BotBlocked'
+  | 'BotSilent'
+  | 'NoStopLoss'
+  | 'HoldingWhileStopped'
+
+/** An opening while `closeReason` is null, else a close. */
+export type PortfolioEvent = {
+  at: string
+  botId: string
+  botName: string
+  symbol: string
+  direction: TradeDirectionName
+  notional: number
+  closeReason: string | null
+  pnl: number | null
+}
+
+/** `netPnl = openPnl + closedPnl - fees`. */
+export type PortfolioLive = {
+  generatedAt: string
+  pricesLive: boolean
+  startedAt: string | null
+  capital: number
+  netPnl: number
+  openPnl: number
+  closedPnl: number
+  fees: number
+  closedTrades: number
+  wins: number
+  longNotional: number
+  shortNotional: number
+  bookDay: string | null
+  btcPrice: number | null
+  bots: PortfolioLiveBot[]
+  alerts: { code: PortfolioAlertCode; botId: string | null; botName: string | null; detail: string | null }[]
+  events: PortfolioEvent[]
+  equity: { at: string; netPnl: number; btcPrice: number }[]
+}
 
 export type BotInput = {
   name: string
@@ -937,6 +1031,8 @@ export type ChartCandle = {
   high: number
   low: number
   close: number
+  /** In the coin, not in dollars. */
+  volume: number
 }
 
 export type MlModelInfo = {
@@ -989,4 +1085,123 @@ export type ScannerSignal = {
   atrAtSignal: number
   createdAt: string
   reason: string
+}
+
+/* ── The god's-eye fleet wall (GET /api/v1/bot/fleet) ─────────────────────────────── */
+
+export type FleetTotals = {
+  bots: number
+  active: number
+  holding: number
+  faulted: number
+  openPositions: number
+  openNotional: number
+  realizedToday: number
+  realizedLifetime: number
+  closedTrades: number
+  wins: number
+  winRate: number
+}
+
+export type FleetPosition = {
+  symbol: string
+  direction: TradeDirectionName
+  entryPrice: number
+  quantity: number
+  entryNotional: number
+  unrealizedPnl: number | null
+  takeProfitPrice: number | null
+  stopLossPrice: number | null
+  openedAt: string
+  barsHeld: number
+}
+
+export type FleetDecision = {
+  at: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+  reasonCode: string
+}
+
+export type FleetBot = {
+  id: string
+  name: string
+  symbol: string
+  interval: string
+  kind: BotKindName
+  status: BotStatusName
+  statusReason: string | null
+  operatingMode: OperatingModeName
+  minimumConfidence: number
+  takeProfitAtrMultiple: number | null
+  stopLossAtrMultiple: number | null
+  maxHoldingPeriods: number
+  cadenceSeconds: number
+  quoteNotionalPerTrade: number
+  leverage: number
+  lastTickAt: string | null
+  faultedAt: string | null
+  blockedByKillSwitch: boolean
+  openPositions: number
+  realizedPnl: number
+  realizedToday: number
+  closedTrades: number
+  wins: number
+  position: FleetPosition | null
+  lastDecision: FleetDecision | null
+}
+
+export type FleetKnowledgeRow = {
+  symbol: string
+  closedTrades: number
+  wins: number
+  winRate: number
+  netPnl: number
+  openNow: number
+  lastClosedAt: string | null
+  recentLoss: boolean
+  multiplier: number
+}
+
+export type FleetFeedItem = {
+  at: string
+  botId: string
+  botName: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+  reasonCode: string
+}
+
+export type FleetEquityPoint = {
+  day: string
+  dailyPnl: number
+  cumulativePnl: number
+  trades: number
+}
+
+export type FleetManifoldPoint = {
+  at: string
+  botId: string
+  symbol: string
+  action: BotDecisionActionName
+  direction: TradeDirectionName
+  confidence: number
+  expectedValue: number
+}
+
+export type FleetOverview = {
+  generatedAt: string
+  operatingMode: OperatingModeName
+  totals: FleetTotals
+  bots: FleetBot[]
+  knowledge: FleetKnowledgeRow[]
+  feed: FleetFeedItem[]
+  equity: FleetEquityPoint[]
+  manifold: FleetManifoldPoint[]
 }

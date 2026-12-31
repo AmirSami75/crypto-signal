@@ -1,8 +1,11 @@
 using Asp.Versioning;
 using System.Net;
 using CryptoSignal.Api.Domain.Enums.Trading;
+using CryptoSignal.Api.API.Hubs;
 using CryptoSignal.Api.Application.Trading.Execution;
+using CryptoSignal.Api.Application.Trading.Fleet;
 using CryptoSignal.Api.Application.Trading.MarketData;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Adapter.Health;
 using CryptoSignal.Api.Adapter.Persistence.Contexts;
@@ -40,9 +43,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Serilog;
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
 // Aliased instead of importing Microsoft.Extensions.Diagnostics.HealthChecks wholesale: that
@@ -193,6 +199,37 @@ services
 // Trading:SchedulerEnabled itself and idles when it is false, which keeps "why is nothing running"
 // answerable from a log line instead of from the absence of one.
 services.AddHostedService<BotSchedulerService>();
+
+// ── Fleet realtime (SignalR) ─────────────────────────────────────────────────
+// The god's-eye wall subscribes to /hubs/fleet and receives the same FleetOverview the REST read
+// returns, pushed every couple of seconds by FleetStreamService while anyone is connected. JSON uses
+// the REST shape (camelCase fields, enums as names) so the browser keeps one parser for both.
+services
+    .AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+services.AddHostedService<FleetStreamService>();
+services.AddHostedService<PortfolioEquityRecorder>();
+
+// ── Auto-recovery ────────────────────────────────────────────────────────────
+// The scheduler only evaluates Active bots, so a fault is terminal until a human notices — which cost
+// seven days in one outage and eighteen hours in another, the second one while a position the venue had
+// already closed sat on the books as open. Registered unconditionally for the same reason as everything
+// else here: it reads its own flag, says so in one log line, and idles.
+services
+    .AddOptions<AutoRecoveryOptions>()
+    .Bind(config.GetSection(AutoRecoveryOptions.SectionName))
+    .Validate(value => value.DelaySeconds is >= 0 and <= 86400,
+        "Trading:AutoRecovery:DelaySeconds must be between 0 and 86400")
+    .Validate(value => value.MaxAttemptsPerWindow is >= 1 and <= 100,
+        "Trading:AutoRecovery:MaxAttemptsPerWindow must be between 1 and 100")
+    .Validate(value => value.IntervalSeconds is >= 5 and <= 3600,
+        "Trading:AutoRecovery:IntervalSeconds must be between 5 and 3600")
+    .ValidateOnStart();
+services.AddHostedService<BotRecoveryService>();
 
 // ── Market scanner ──────────────────────────────────────────────────────────
 services
@@ -559,6 +596,9 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+
+    // The fleet wall's live channel; authorised by the hub itself (see FleetHub).
+    app.MapHub<FleetHub>("/hubs/fleet");
 
     #region Probes
 

@@ -320,7 +320,7 @@ function ConnectionFormModal({
 
         <Field label={fa.trading.venueLabel} required>
           {ids => (
-            <Select {...ids} value={venue} onChange={e => setVenue(e.target.value as MarketVenueName)}>
+            <Select id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid} value={venue} onChange={e => setVenue(e.target.value as MarketVenueName)}>
               {VENUES.map(v => (
                 <option key={v} value={v}>
                   {fa.trading.venue[v] ?? v}
@@ -331,7 +331,7 @@ function ConnectionFormModal({
         </Field>
 
         <Field label={fa.connections.colLabel} hint={fa.connections.labelHint} required>
-          {ids => <Input {...ids} value={label} onChange={e => setLabel(e.target.value)} />}
+          {ids => <Input id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid} value={label} onChange={e => setLabel(e.target.value)} />}
         </Field>
 
         <Field
@@ -339,7 +339,7 @@ function ConnectionFormModal({
           hint={isEdit ? fa.connections.reenterHint : undefined}
           required
         >
-          {ids => <Input {...ids} value={apiKey} onChange={e => setApiKey(e.target.value)} autoComplete="off" />}
+          {ids => <Input id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid} value={apiKey} onChange={e => setApiKey(e.target.value)} autoComplete="off" />}
         </Field>
 
         <Field
@@ -349,7 +349,7 @@ function ConnectionFormModal({
         >
           {ids => (
             <Input
-              {...ids}
+              id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
               type="password"
               value={apiSecret}
               onChange={e => setApiSecret(e.target.value)}

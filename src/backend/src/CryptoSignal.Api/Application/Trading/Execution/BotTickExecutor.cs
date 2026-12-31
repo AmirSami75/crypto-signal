@@ -1,15 +1,20 @@
 using CryptoSignal.Api.Application.Markers;
 using CryptoSignal.Api.Application.Security;
 using CryptoSignal.Api.Application.Trading.Abstractions;
+using CryptoSignal.Api.Application.Trading.Fleet;
+using CryptoSignal.Api.Application.Trading.Instruments;
 using CryptoSignal.Api.Application.Trading.Models;
+using CryptoSignal.Api.Application.Trading.Portfolio;
 using CryptoSignal.Api.Application.Trading.Risk;
 using CryptoSignal.Api.Clients;
 using CryptoSignal.Api.Contracts;
+using CryptoSignal.Api.Domain.Constants;
 using CryptoSignal.Api.Domain.Enums.Trading;
 using CryptoSignal.Api.Domain.Models.Trading;
 using CryptoSignal.Infra.Base.DB.AbstractRepo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace CryptoSignal.Api.Application.Trading.Execution;
 
@@ -37,11 +42,14 @@ namespace CryptoSignal.Api.Application.Trading.Execution;
 /// connection, which is what lets the advisory lock taken here cover every query the tick makes.
 /// </para>
 /// </remarks>
-public sealed class BotTickExecutor(
+public sealed partial class BotTickExecutor(
     IRepo<TradingBot> bots,
     IRepo<MarketCandle> candles,
     IRepo<StrategyDecision> decisions,
     IRepo<ScannerSignal> scannerSignals,
+    IRepo<ScannerSignalClaim> scannerSignalClaims,
+    IFleetKnowledgeService fleetKnowledge,
+    IPortfolioBookReader portfolioBook,
     IRepo<OrderIntent> intents,
     IRepo<RiskDecision> riskDecisions,
     IRepo<ExchangeOrder> exchangeOrders,
@@ -110,6 +118,87 @@ public sealed class BotTickExecutor(
         }
     }
 
+    /// <summary>
+    /// Asks the venue what became of a bot's ambiguous orders and books the answer, protecting any
+    /// position that turns out to be live. An order the venue cannot be read about stays ambiguous.
+    /// </summary>
+    public async Task ReconcileAmbiguousAsync(Guid botId, CancellationToken cancellationToken)
+    {
+        await using var lockHandle =
+            await advisoryLock.TryAcquireAsync(TradingIdentifiers.AdvisoryLockKey(botId), cancellationToken);
+        if (lockHandle is null)
+            return;
+
+        var bot = await bots.Table.FirstAsync(b => b.Id == botId, cancellationToken);
+        // A minute of settling time: right after a timeout "unknown order" can mean "not visible yet".
+        var settled = DateTime.UtcNow.AddMinutes(-1);
+        var pending = await intents.Table
+            .Where(i => i.BotId == botId && i.Status == OrderIntentStatus.Ambiguous && i.SubmittedAt < settled)
+            .OrderBy(i => i.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        foreach (var intent in pending)
+        {
+            var correlationId = Guid.CreateVersion7().ToString("N");
+            var broker = brokers.Resolve(bot.OperatingMode, bot.Venue);
+            var creds = await ResolveCredentialsAsync(bot, cancellationToken);
+            var found = await broker.ReconcileAsync(intent.Symbol, intent.ClientOrderId, creds, cancellationToken);
+
+            // shortcut: only Binance's -2013 is read as "never existed"; map the other venues' codes when
+            // one of them joins the fleet. Any other refusal (bad key, rate limit) proves nothing.
+            var neverExisted = found.Outcome == BrokerOutcome.Rejected
+                               && found.Detail?.Contains("code -2013", StringComparison.Ordinal) == true;
+            if (!neverExisted && (found.Outcome != BrokerOutcome.Accepted || IsUnresolved(found)))
+                continue;
+
+            var decision = await decisions.TableNoTracking
+                .FirstAsync(d => d.Id == intent.StrategyDecisionId, cancellationToken);
+
+            await audit.AppendAsync(
+                new BotAuditEntry(
+                    correlationId, BotAuditEventType.OrderStateChanged, bot.OperatingMode,
+                    $"Reconciled {intent.ClientOrderId}: " +
+                    (neverExisted ? "the venue never had it" : $"{found.Status}, filled {found.FilledQuantity}"),
+                    BotId: bot.Id, Symbol: intent.Symbol, StrategyDecisionId: decision.Id, OrderIntentId: intent.Id),
+                cancellationToken);
+
+            if (neverExisted)
+            {
+                intent.Status = OrderIntentStatus.Rejected;
+                intent.StatusReason = found.Detail;
+                intent.CompletedAt = DateTime.UtcNow;
+                await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
+                continue;
+            }
+
+            var order = await exchangeOrders.Table
+                .FirstOrDefaultAsync(o => o.OrderIntentId == intent.Id, cancellationToken);
+            if (order is null)
+            {
+                order = NewExchangeOrder(bot, intent, found);
+                await exchangeOrders.AddAsync(order, saveNow: true, cancellationToken);
+            }
+            else
+            {
+                order.VenueOrderId = found.VenueOrderId;
+                order.Status = found.Status;
+                order.FilledQuantity = found.FilledQuantity;
+                order.AverageFillPrice = found.AverageFillPrice;
+                order.VenueUpdatedAt = found.VenueUpdatedAt?.UtcDateTime;
+                await exchangeOrders.UpdateAsync(order, saveNow: true, cancellationToken);
+            }
+
+            await RecordPlacementAsync(
+                bot, decision, intent, order, found, broker, creds, decision.Action,
+                await LoadOpenPositionAsync(bot, cancellationToken), correlationId, [], cancellationToken);
+        }
+    }
+
+    /// <summary>The venue took the order but its answer does not say what happened to it.</summary>
+    private static bool IsUnresolved(BrokerPlacement placement) =>
+        placement.Fills.Count == 0
+        && placement.Status is not (ExchangeOrderStatus.Cancelled or ExchangeOrderStatus.Rejected or ExchangeOrderStatus.Expired);
+
     private async Task<TickOutcome> RunPipelineAsync(
         TradingBot bot,
         string correlationId,
@@ -132,15 +221,24 @@ public sealed class BotTickExecutor(
             return new TickOutcome(TickResult.Blocked, correlationId, Message: scopes);
         }
 
+        // Before the candle feed can fault the tick: agree with the venue about the open position.
+        if (await SyncVenuePositionAsync(bot, correlationId, cancellationToken) is { } synced)
+        {
+            // Advances the cadence clock, so a close the venue keeps refusing is not retried every poll.
+            bot.LastTickAt = DateTime.UtcNow;
+            await bots.UpdateAsync(bot, saveNow: true, cancellationToken);
+            return synced;
+        }
+
         // ── 2. fetch candles (no fallback; a missing window faults the bot) ───────
         // One retry inside the tick: a transient TLS blip through the outbound proxy must not
         // permanently halt a bot, but there is still no second venue and no skip — after the
         // retry the failure faults exactly as before. Fail-closed, just not fail-once.
         var source = marketData.Resolve(bot.Venue);
-        // A wildcard Scanner bot has no market of its own — it names the market per claimed proposal.
+        // A wildcard bot has no market of its own — it names the market per proposal or per book.
         // The tick still needs a clock and a freshness reference, so it reads BTCUSDT's window and the
         // claimed symbol's own price is fetched after the claim.
-        var windowSymbol = bot.Kind == BotKind.Scanner && bot.Symbol == "*" ? "BTCUSDT" : bot.Symbol;
+        var windowSymbol = bot.Kind != BotKind.Model && bot.Symbol == "*" ? "BTCUSDT" : bot.Symbol;
         IReadOnlyList<MarketCandleData> window;
         try
         {
@@ -224,6 +322,7 @@ public sealed class BotTickExecutor(
         // scanner's strategy league, claimed atomically from the proposal table. Model bots
         // (the default) continue into the engine consult below.
         var openPosition = await LoadOpenPositionAsync(bot, cancellationToken);
+        await AdvanceBarsHeldAsync(bot, openPosition, candleOpenTime, intervalSpan, cancellationToken);
 
         if (bot.Kind == BotKind.Scanner)
         {
@@ -238,6 +337,15 @@ public sealed class BotTickExecutor(
             await bots.UpdateAsync(bot, saveNow: true, cancellationToken);
             return new TickOutcome(TickResult.Hold, correlationId, Message: "no unclaimed scanner signal");
         }
+
+        if (bot.Kind == BotKind.Portfolio)
+        {
+            return await RunPortfolioBotAsync(
+                bot, window, candleOpenTime, openPosition, correlationId, cancellationToken);
+        }
+
+        if (openPosition is not null)
+            await MarkPositionAsync(openPosition, newest, cancellationToken);
 
         // Fetch higher-TF context candles when the bot is configured for MTF.
         // The engine uses them as confluence features; a missing context source
@@ -327,12 +435,11 @@ public sealed class BotTickExecutor(
         if (action is BotDecisionAction.Hold)
             return new TickOutcome(TickResult.Hold, correlationId, decision.Id, Action: action);
 
-        // Moving a bracket on an existing paper position is bookkeeping, not a new order: no exposure is
-        // opened, so it does not pass through the broker.
+        // Moving a bracket opens no exposure, so it does not pass through the risk engine.
         if (action is BotDecisionAction.AdjustBracket)
         {
-            await AdjustBracketAsync(bot, openPosition, decisionResponse, correlationId, cancellationToken);
-            return new TickOutcome(TickResult.Hold, correlationId, decision.Id, Action: action);
+            return await AdjustBracketAsync(bot, openPosition, decisionResponse, correlationId, cancellationToken)
+                   ?? new TickOutcome(TickResult.Hold, correlationId, decision.Id, Action: action);
         }
 
         // ── 6. build the intent, ── 7. risk, ── 8. place (shared with scanner bots) ──
@@ -372,8 +479,13 @@ public sealed class BotTickExecutor(
         // that only closes when an operator clicks. The exit test runs on the last *closed* candle.
         if (openPosition is not null)
         {
+            // SyncVenuePositionAsync already ran this tick: a venue that can hold a bracket is holding one.
+            var venueOwnsBracket = options.Value.VenueBracketOrders
+                                   && brokers.Resolve(bot.OperatingMode, bot.Venue) is IProtectiveOrderBroker
+                                   && openPosition is { TakeProfitPrice: not null, StopLossPrice: not null };
+
             var exit = await EvaluateScannerExitAsync(
-                bot, openPosition, candleOpenTime, correlationId, cancellationToken);
+                bot, openPosition, candleOpenTime, correlationId, venueOwnsBracket, cancellationToken);
             if (exit is null)
                 return new TickOutcome(TickResult.Hold, correlationId, Message: "position open; no exit level touched");
 
@@ -393,24 +505,110 @@ public sealed class BotTickExecutor(
         var allowedSymbols = riskLimits.Value.AllowedSymbols
             .Select(s => s.ToUpperInvariant())
             .ToArray();
-        var candidate = await scannerSignals.TableNoTracking
-            .Where(s => s.TakenByBotId == null
-                        && s.Interval == bot.Interval
+        // A proposal is shared by the fleet: what blocks it is this bot's own claim, not another bot's.
+        // The old TakenByBotId == null guard was a single-winner market — with forty bots scanning the
+        // same pass, every bot but the winner of each proposal had nothing to do.
+        var candidates = await scannerSignals.TableNoTracking
+            .Where(s => s.Interval == bot.Interval
                         && s.CreatedAt >= cutoff
                         && s.Score >= settings.ScannerMinimumScore
                         && (bot.Symbol != "*"
                             ? s.Symbol == bot.Symbol
-                            : allowedSymbols.Contains(s.Symbol)))
+                            : allowedSymbols.Contains(s.Symbol))
+                        && !scannerSignalClaims.TableNoTracking.Any(c =>
+                            c.ScannerSignalId == s.Id && c.BotId == bot.Id))
             // An unpinned scanner bot consumes model proposals. Zoo rows only exist when the scanner's
             // model pass is disabled, and their score is a liquidity heuristic — mixing it with expected
             // R in one ranking column would let a heuristic outrank the model.
             .Where(s => bot.StrategyKey != null ? s.StrategyKey == bot.StrategyKey : s.StrategyKey == "model")
             .OrderByDescending(s => s.Score)
             .ThenByDescending(s => s.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Take(Math.Max(1, settings.ScannerCandidateDepth))
+            .ToListAsync(cancellationToken);
+
+        if (candidates.Count == 0)
+            return null;
+
+        // The fleet's shared memory reorders the shortlist before a bot picks: a market where bots are
+        // already stacked is demoted, one with a losing fleet record is demoted, one with a positive
+        // record is promoted. The multiplier weights the proposal's Score — it never adds proposals a
+        // bot would not otherwise be allowed to see.
+        if (candidates.Count > 1)
+        {
+            var memory = await fleetKnowledge.ForSymbolsAsync(
+                bot.OperatingMode,
+                candidates.Select(c => c.Symbol).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                cancellationToken);
+
+            candidates = candidates
+                .OrderByDescending(c => (double)c.Score *
+                                        (memory.TryGetValue(c.Symbol, out var known) ? known.Multiplier : 1.0))
+                .ThenByDescending(c => c.CreatedAt)
+                .ToList();
+        }
+
+        // A market the bot just traded sits out a cooldown: a scanner re-claims its own winner — and
+        // its own loser — on the next tick, and repeating one call is not a strategy.
+        var cooldownCandles = Math.Max(0, settings.ScannerSymbolCooldownCandles);
+        if (cooldownCandles > 0 && candidates.Count > 1)
+        {
+            var candleSpan = CandleInterval.TryToTimeSpan(bot.Interval, out var span)
+                ? span
+                : TimeSpan.FromMinutes(5);
+            var cooldownStart = DateTime.UtcNow - candleSpan * cooldownCandles;
+            var cooling = await positions.TableNoTracking
+                .Where(p => p.BotId == bot.Id
+                            && p.ClosedAt != null
+                            && p.ClosedAt >= cooldownStart)
+                .Select(p => p.Symbol)
+                .ToListAsync(cancellationToken);
+
+            if (cooling.Count > 0)
+            {
+                var coolingSet = cooling.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var remaining = candidates
+                    .Where(c => !coolingSet.Contains(c.Symbol))
+                    .ToList();
+                if (remaining.Count > 0)
+                    candidates = remaining;
+            }
+        }
+
+        // A bracket the venue's grid cannot hold is not a bracket. Walk the ranked list and take the
+        // first proposal whose stop survives quantisation; a market whose 14-period ATR is narrower than
+        // a tick (cheap perps) would otherwise stop out on the candle that opened it.
+        var stopAtrMultiple = bot.StopLossAtrMultiple ?? 1.0m;
+        ScannerSignal? candidate = null;
+        var belowGrid = 0;
+        foreach (var proposal in candidates)
+        {
+            decimal tickSize;
+            try
+            {
+                tickSize = (await instrumentRules.GetRulesAsync(bot.Venue, proposal.Symbol, cancellationToken)).TickSize;
+            }
+            catch (Exception exception) when (exception is InstrumentRulesUnavailableException)
+            {
+                belowGrid++;
+                continue;
+            }
+
+            if (StopGeometry.IsTradeable(
+                    proposal.AtrAtSignal, stopAtrMultiple, tickSize, settings.ScannerMinimumStopTicks))
+            {
+                candidate = proposal;
+                break;
+            }
+
+            belowGrid++;
+        }
 
         if (candidate is null)
-            return null;
+        {
+            return new TickOutcome(TickResult.Hold, correlationId,
+                Message: $"no claimable proposal: {belowGrid} skipped " +
+                         $"(stop narrower than {settings.ScannerMinimumStopTicks} ticks on the venue grid)");
+        }
 
         // The proposal may be for a market this bot holds no window for (wildcard scanner), so the entry
         // price is read from the proposal's own market before anything is claimed: a claim that cannot
@@ -436,16 +634,34 @@ public sealed class BotTickExecutor(
             return new TickOutcome(TickResult.Hold, correlationId,
                 Message: $"scanner signal {candidate.Id} is SHORT but the bot does not allow shorts");
 
-        // ── atomic claim: exactly one bot wins this UPDATE ────────────────────────
-        var claimed = await scannerSignals.Table
+        // ── claim: per (signal, bot) — the fleet shares one proposal pool ─────────
+        // Several bots may take the same proposal, each through its own risk envelope. What is refused
+        // is this bot claiming the same proposal twice: the candidate query excludes its own claims and
+        // UX_ScannerSignalClaims_Signal_Bot is the schema half of the same rule.
+        var claim = new ScannerSignalClaim
+        {
+            ScannerSignalId = candidate.Id,
+            BotId = bot.Id,
+            ClaimedAt = DateTime.UtcNow,
+        };
+
+        try
+        {
+            await scannerSignalClaims.AddAsync(claim, saveNow: true, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            scannerSignalClaims.DbContext.Entry(claim).State = EntityState.Detached;
+            return new TickOutcome(TickResult.Hold, correlationId,
+                Message: "scanner signal already claimed by this bot");
+        }
+
+        // First-claimer marker for the scanner screen; a later bot's claim does not steal it.
+        await scannerSignals.Table
             .Where(s => s.Id == candidate.Id && s.TakenByBotId == null)
             .ExecuteUpdateAsync(
                 update => update.SetProperty(s => s.TakenByBotId, bot.Id),
                 cancellationToken);
-
-        if (claimed == 0)
-            return new TickOutcome(TickResult.Hold, correlationId,
-                Message: "scanner signal claimed by another bot");
 
         var atr = candidate.AtrAtSignal;
 
@@ -534,6 +750,7 @@ public sealed class BotTickExecutor(
         BotPosition openPosition,
         DateTime candleOpenTime,
         string correlationId,
+        bool venueOwnsBracket,
         CancellationToken cancellationToken)
     {
         if (openPosition.ClosedAt is not null || openPosition.Quantity <= 0)
@@ -568,6 +785,8 @@ public sealed class BotTickExecutor(
         if (candles.Count == 0)
             return null;
 
+        await MarkPositionAsync(openPosition, candles[^1], cancellationToken);
+
         var isLong = openPosition.Direction == TradeDirection.Long;
         var takeProfit = openPosition.TakeProfitPrice;
         var stopLoss = openPosition.StopLossPrice;
@@ -576,8 +795,11 @@ public sealed class BotTickExecutor(
         decimal exitPrice = 0m;
         DateTime exitCandleOpen = candles[^1].OpenTime.UtcDateTime;   // the candle that triggered, for the message
 
+        // When the venue holds the bracket, a level touch is no longer our exit: the venue's own order
+        // fills at the level and the next tick settles the book from its trade history. Only the
+        // timeout — a position the market simply did not resolve — is still ours to close.
         // Oldest first: the first candle that violates the bracket is the one that ended the trade.
-        foreach (var candle in candles)
+        foreach (var candle in venueOwnsBracket ? [] : candles)
         {
             if (stopLoss is { } stop && (isLong ? candle.Low <= stop : candle.High >= stop))
             {
@@ -665,7 +887,81 @@ public sealed class BotTickExecutor(
         IReadOnlyList<MarketCandleData> window,
         string correlationId,
         DateTime candleOpenTime,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? openNotional = null)
+    {
+        if (action != BotDecisionAction.Open)
+            return await ActOnDecisionCoreAsync(
+                bot, decision, action, openPosition, window, correlationId, candleOpenTime, cancellationToken);
+
+        var tradedSymbol = string.IsNullOrWhiteSpace(decision.Symbol) ? bot.Symbol : decision.Symbol;
+
+        // Serialise entries on this (connection, symbol) across concurrent bot ticks and replicas. The
+        // database check below is the rule; this lock closes the read-then-insert race that let seven
+        // bots open BIGTIMEUSDT in the same tick.
+        await using var entryLock = await advisoryLock.TryAcquireAsync(
+            TradingIdentifiers.EntrySymbolLockKey(bot, tradedSymbol), cancellationToken);
+        if (entryLock is null)
+        {
+            return new TickOutcome(TickResult.Hold, correlationId, decision.Id, Action: action,
+                Message: $"entry deferred: {tradedSymbol} is being opened on this exchange connection by another worker");
+        }
+
+        var conflict = await FindCoLocatedOpenPositionAsync(bot, tradedSymbol, cancellationToken);
+        if (conflict is not null)
+        {
+            await audit.AppendAsync(
+                new BotAuditEntry(
+                    correlationId, BotAuditEventType.RiskDenied, bot.OperatingMode,
+                    $"Entry skipped: {conflict}",
+                    BotId: bot.Id, Symbol: tradedSymbol, StrategyDecisionId: decision.Id,
+                    CandleOpenTime: candleOpenTime,
+                    Detail: new { guard = nameof(ConnectionSymbolGuard), reason = conflict }),
+                cancellationToken);
+
+            logger.LogInformation(
+                "Bot {BotId} entry skipped on {Symbol}: {Reason}", bot.Id, tradedSymbol, conflict);
+
+            return new TickOutcome(TickResult.Hold, correlationId, decision.Id, Action: action,
+                Message: conflict);
+        }
+
+        return await ActOnDecisionCoreAsync(
+            bot, decision, action, openPosition, window, correlationId, candleOpenTime, cancellationToken,
+            openNotional);
+    }
+
+    /// <summary>
+    /// The entry guard read: open positions on the same exchange connection and symbol, joined to their
+    /// owning bots so the connection comparison is against the bot row that actually placed them.
+    /// </summary>
+    private async Task<string?> FindCoLocatedOpenPositionAsync(
+        TradingBot bot, string symbol, CancellationToken cancellationToken)
+    {
+        var upper = symbol.Trim().ToUpperInvariant();
+        var holdings = await (
+            from p in positions.TableNoTracking
+            join b in bots.TableNoTracking on p.BotId equals b.Id
+            where p.Status == PositionStatus.Open
+                  && p.OperatingMode == bot.OperatingMode
+                  && p.Symbol.ToUpper() == upper
+                  && p.BotId != bot.Id
+            select new { Bot = b, Position = p }).ToListAsync(cancellationToken);
+
+        return ConnectionSymbolGuard.DescribeConflict(
+            bot, symbol, holdings.Select(h => (h.Bot, h.Position)));
+    }
+
+    private async Task<TickOutcome> ActOnDecisionCoreAsync(
+        TradingBot bot,
+        StrategyDecision decision,
+        BotDecisionAction action,
+        BotPosition? openPosition,
+        IReadOnlyList<MarketCandleData> window,
+        string correlationId,
+        DateTime candleOpenTime,
+        CancellationToken cancellationToken,
+        decimal? openNotional = null)
     {
         // ── 6. build the intent (deterministic client order id) ──────────────────
         // Rules belong to the market being traded. A wildcard bot's registration symbol is `*`, and
@@ -674,7 +970,7 @@ public sealed class BotTickExecutor(
         // 0.30, and a 156-unit order was refused a 120-unit cap that belonged to BTCUSDT).
         var tradedSymbol = string.IsNullOrWhiteSpace(decision.Symbol) ? bot.Symbol : decision.Symbol;
         var rules = await instrumentRules.GetRulesAsync(bot.Venue, tradedSymbol, cancellationToken);
-        var intent = BuildIntent(bot, decision, action, openPosition, rules);
+        var intent = BuildIntent(bot, decision, action, openPosition, rules, openNotional);
         if (intent is null)
         {
             // The decision said OPEN/CLOSE but the levels or position needed to construct an order are
@@ -791,6 +1087,9 @@ public sealed class BotTickExecutor(
         intent.SubmittedAt = DateTime.UtcNow;
         await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
 
+        // The resting bracket stays until a close is confirmed: cancelling it first left the position naked
+        // whenever the venue then refused the close. A leg that fires in between finds its book flat, and
+        // Hedge Mode refuses a reduce with nothing to reduce.
         var placement = await broker.PlaceAsync(
             new BrokerOrderRequest(
                 intent.ClientOrderId, intent.Symbol, bot.Venue, rules,
@@ -799,22 +1098,7 @@ public sealed class BotTickExecutor(
                 intent.TakeProfitPrice, intent.StopLossPrice, intent.TimeInForce, bot.MaxSlippageBps, intent.Leverage),
             creds, cancellationToken);
 
-        var exchangeOrder = new ExchangeOrder
-        {
-            OrderIntentId = intent.Id,
-            BotId = bot.Id,
-            OperatingMode = bot.OperatingMode,
-            Venue = bot.Venue,
-            VenueOrderId = placement.VenueOrderId,
-            ClientOrderId = intent.ClientOrderId,
-            Status = placement.Status,
-            FilledQuantity = placement.FilledQuantity,
-            AverageFillPrice = placement.AverageFillPrice,
-            RequestHash = placement.RequestHash,
-            ResponseHash = placement.ResponseHash,
-            SubmittedAt = intent.SubmittedAt.Value,
-            VenueUpdatedAt = placement.VenueUpdatedAt?.UtcDateTime,
-        };
+        var exchangeOrder = NewExchangeOrder(bot, intent, placement);
         await exchangeOrders.AddAsync(exchangeOrder, saveNow: true, cancellationToken);
         await audit.AppendAsync(
             new BotAuditEntry(
@@ -826,14 +1110,17 @@ public sealed class BotTickExecutor(
             cancellationToken);
 
         // An ambiguous write is the second must-not-trade-through fault: the venue may or may not hold the
-        // order, and the only safe next move is to stop and reconcile, never to place anything else.
-        if (placement.Outcome == BrokerOutcome.Ambiguous)
+        // order, and the only safe next move is to stop and reconcile, never to place anything else. An
+        // accepted order with no fill to book is the same thing: a position the platform cannot see.
+        if (placement.Outcome == BrokerOutcome.Ambiguous
+            || (placement.Outcome == BrokerOutcome.Accepted && IsUnresolved(placement)))
         {
+            var why = placement.Detail ?? $"the venue answered {placement.Status} without a priced fill";
             intent.Status = OrderIntentStatus.Ambiguous;
-            intent.StatusReason = placement.Detail;
+            intent.StatusReason = why;
             await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
             throw new BotFaultException(
-                $"order {intent.ClientOrderId} returned an ambiguous outcome and must be reconciled: {placement.Detail}");
+                $"order {intent.ClientOrderId} returned an ambiguous outcome and must be reconciled: {why}");
         }
 
         if (placement.Outcome == BrokerOutcome.Rejected)
@@ -846,9 +1133,53 @@ public sealed class BotTickExecutor(
                 Message: $"venue rejected the order: {placement.Detail}");
         }
 
+        return await RecordPlacementAsync(
+            bot, decision, intent, exchangeOrder, placement, broker, creds, action, openPosition,
+            correlationId, window, cancellationToken);
+    }
+
+    private static ExchangeOrder NewExchangeOrder(TradingBot bot, OrderIntent intent, BrokerPlacement placement) => new()
+    {
+        OrderIntentId = intent.Id,
+        BotId = bot.Id,
+        OperatingMode = bot.OperatingMode,
+        Venue = bot.Venue,
+        VenueOrderId = placement.VenueOrderId,
+        ClientOrderId = intent.ClientOrderId,
+        Status = placement.Status,
+        FilledQuantity = placement.FilledQuantity,
+        AverageFillPrice = placement.AverageFillPrice,
+        RequestHash = placement.RequestHash,
+        ResponseHash = placement.ResponseHash,
+        SubmittedAt = intent.SubmittedAt ?? DateTime.UtcNow,
+        VenueUpdatedAt = placement.VenueUpdatedAt?.UtcDateTime,
+    };
+
+    /// <summary>
+    /// Books an accepted order: fills, position, intent, then the bracket. Shared by a fresh placement and by
+    /// the reconciliation of an ambiguous one, so a position found late is protected like any other.
+    /// </summary>
+    private async Task<TickOutcome> RecordPlacementAsync(
+        TradingBot bot,
+        StrategyDecision decision,
+        OrderIntent intent,
+        ExchangeOrder exchangeOrder,
+        BrokerPlacement placement,
+        IBroker broker,
+        VenueCredentials? creds,
+        BotDecisionAction action,
+        BotPosition? openPosition,
+        string correlationId,
+        IReadOnlyList<MarketCandleData> window,
+        CancellationToken cancellationToken)
+    {
         // Record fills. The unique (Venue, VenueTradeId) index makes this idempotent — a reconciliation
-        // that re-reports a fill cannot double-count it.
-        var recordedFills = await RecordFillsAsync(bot, exchangeOrder, placement, cancellationToken);
+        // that re-reports a fill cannot double-count it. The venue's commission is read separately because
+        // the placement response does not carry one: without it every close settles gross of fees.
+        var venueCommission = await TryReadVenueCommissionAsync(
+            broker, intent.Symbol, placement.VenueOrderId, creds, correlationId, cancellationToken);
+        var recordedFills = await RecordFillsAsync(
+            bot, exchangeOrder, placement, venueCommission, cancellationToken);
         foreach (var fill in recordedFills)
         {
             await audit.AppendAsync(
@@ -877,10 +1208,15 @@ public sealed class BotTickExecutor(
             // The position's lifecycle produced a labelled example for the engine's online learner.
             // Best-effort and off the trading path: a failed report is logged by the client and
             // forgotten, never retried at the cost of a tick.
+            // A forced flatten says nothing about the market, so it is not a sample.
             if (position.Status == PositionStatus.Closed)
             {
-                await ReportTradeOutcomeAsync(
-                    bot, decision, position, window, correlationId, CancellationToken.None);
+                if (options.Value.VenueBracketOrders && broker is IProtectiveOrderBroker closed)
+                    await closed.CancelBracketAsync(position.Symbol, position.Id, creds, cancellationToken);
+
+                if (decision.ReasonCode != UnprotectedReason)
+                    await ReportTradeOutcomeAsync(
+                        bot, decision, position, window, correlationId, CancellationToken.None);
             }
         }
 
@@ -893,7 +1229,23 @@ public sealed class BotTickExecutor(
         {
             intent.Status = OrderIntentStatus.PartiallyFilled;
         }
+        else if (placement.Status is ExchangeOrderStatus.Cancelled or ExchangeOrderStatus.Expired)
+        {
+            // A market order can expire on a thin book, part-filled or not; either way it is finished.
+            intent.Status = OrderIntentStatus.Cancelled;
+            intent.CompletedAt = DateTime.UtcNow;
+        }
         await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
+
+        if (action == BotDecisionAction.Open
+            && position is not null
+            && options.Value.VenueBracketOrders
+            && broker is IProtectiveOrderBroker protective
+            && await ProtectOrFlattenAsync(bot, position, protective, creds, correlationId, cancellationToken)
+                is { } flattened)
+        {
+            return flattened;
+        }
 
         return new TickOutcome(TickResult.Traded, correlationId, decision.Id, intent.Id, action);
     }
@@ -902,9 +1254,15 @@ public sealed class BotTickExecutor(
         TradingBot bot,
         ExchangeOrder exchangeOrder,
         BrokerPlacement placement,
+        decimal? venueCommission,
         CancellationToken cancellationToken)
     {
         var recorded = new List<OrderFill>();
+
+        // When the venue reported a commission but the placement did not, split it across the fills by
+        // executed notional — a market order that filled in several prints is charged per print, and the
+        // sum is the only number the venue gave us.
+        var fillNotional = placement.Fills.Sum(f => f.Price * f.Quantity);
 
         foreach (var fill in placement.Fills)
         {
@@ -913,6 +1271,14 @@ public sealed class BotTickExecutor(
                 f => f.Venue == bot.Venue && f.VenueTradeId == fill.VenueTradeId, cancellationToken);
             if (exists)
                 continue;
+
+            var fee = fill.Fee;
+            if (fee == 0m && venueCommission is > 0m)
+            {
+                fee = fillNotional > 0m
+                    ? venueCommission.Value * (fill.Price * fill.Quantity) / fillNotional
+                    : venueCommission.Value / placement.Fills.Count;
+            }
 
             var row = new OrderFill
             {
@@ -923,7 +1289,7 @@ public sealed class BotTickExecutor(
                 VenueTradeId = fill.VenueTradeId,
                 Price = fill.Price,
                 Quantity = fill.Quantity,
-                Fee = fill.Fee,
+                Fee = fee,
                 FeeAsset = fill.FeeAsset,
                 IsMaker = fill.IsMaker,
                 ExecutedAt = fill.ExecutedAt.UtcDateTime,
@@ -991,16 +1357,40 @@ public sealed class BotTickExecutor(
             ? (avgPrice - openPosition.AverageEntryPrice) * filledQty
             : (openPosition.AverageEntryPrice - avgPrice) * filledQty;
 
+        openPosition.ClosedByOrderIntentId = intent.Id;
+
+        // A part-filled close leaves the rest of the position live at the venue. While it is open,
+        // RealizedPnl carries the gross of the parts already sold; the final close nets every fee.
+        // shortcut: the closed row shows the last part's exit price and size, sum OrderFills for the rest.
+        if (filledQty < openPosition.Quantity)
+        {
+            openPosition.EntryNotional *= (openPosition.Quantity - filledQty) / openPosition.Quantity;
+            openPosition.Quantity -= filledQty;
+            openPosition.RealizedPnl += realized;
+            openPosition.FeesPaid += feePaid;
+            await positions.UpdateAsync(openPosition, saveNow: true, cancellationToken);
+            return openPosition;
+        }
+
         openPosition.Status = PositionStatus.Closed;
         openPosition.AverageExitPrice = avgPrice;
-        openPosition.ClosedByOrderIntentId = intent.Id;
         openPosition.ClosedAt = DateTime.UtcNow;
-        openPosition.RealizedPnl = realized - openPosition.FeesPaid - feePaid;
+        openPosition.UnrealizedPnl = null;
+        openPosition.RealizedPnl += realized - openPosition.FeesPaid - feePaid;
         openPosition.FeesPaid += feePaid;
         // The quantity stays at the size that was closed. Zeroing it read as "flat", but the row's own
         // check constraint requires a positive quantity on every row — so every close violated it and the
         // position could never settle. Status is what says the position is closed, not a zeroed size.
         openPosition.CloseReason = MapCloseReason(decision.ReasonCode);
+        // The close's own candle stamp, not the wall clock: a delayed tick must not report a longer hold
+        // than the candles the position actually lived through.
+        if (CandleInterval.TryToTimeSpan(bot.Interval, out var heldInterval))
+        {
+            openPosition.BarsHeld = PositionAccounting.BarsBetween(
+                openPosition.OpenedFromCandleOpenTime == default ? openPosition.OpenedAt : openPosition.OpenedFromCandleOpenTime,
+                decision.CandleOpenTime,
+                heldInterval);
+        }
         await positions.UpdateAsync(openPosition, saveNow: true, cancellationToken);
         return openPosition;
     }
@@ -1027,7 +1417,8 @@ public sealed class BotTickExecutor(
         string correlationId,
         CancellationToken cancellationToken)
     {
-        if (position.ClosedAt is null)
+        // The learner studies short brackets; a portfolio position ends on a rebalance and teaches it nothing.
+        if (position.ClosedAt is null || bot.Kind == BotKind.Portfolio)
             return;
 
         // The engine learns from the window the decision consumed. For a wildcard bot the tick's own
@@ -1104,7 +1495,8 @@ public sealed class BotTickExecutor(
         StrategyDecision decision,
         BotDecisionAction action,
         BotPosition? openPosition,
-        InstrumentRules rules)
+        InstrumentRules rules,
+        decimal? openNotional)
     {
         var referencePrice = decision.EntryPrice ?? 0m;
         if (referencePrice <= 0)
@@ -1125,7 +1517,7 @@ public sealed class BotTickExecutor(
             // cap is not a risk appetite the operator can opt into — the venue rejects the order and the
             // intent dies with a rule violation that had nothing to do with risk. The cap belongs in the
             // sizing step, so the order that reaches the risk engine is one the venue can actually fill.
-            var budgeted = bot.QuoteNotionalPerTrade / referencePrice;
+            var budgeted = (openNotional ?? bot.QuoteNotionalPerTrade) / referencePrice;
             if (rules.MaxQuantity > 0m && budgeted > rules.MaxQuantity)
                 budgeted = rules.MaxQuantity;
             quantity = rules.QuantizeQuantity(budgeted);
@@ -1210,8 +1602,21 @@ public sealed class BotTickExecutor(
             })
             .ToList();
 
-        if (toInsert.Count > 0)
+        if (toInsert.Count == 0)
+            return;
+
+        try
+        {
             await candles.AddRangeAsync(toInsert, saveNow: true, cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Bots on the same market tick in parallel and another one stored these candles first. Left
+            // tracked, the refused rows would fail every later save of this tick.
+            foreach (var candle in toInsert)
+                candles.DbContext.Entry(candle).State = EntityState.Detached;
+        }
     }
 
     private async Task<StrategyDecision> PersistDecisionAsync(
@@ -1291,7 +1696,209 @@ public sealed class BotTickExecutor(
         await riskDecisions.AddAsync(row, saveNow: true, cancellationToken);
     }
 
-    private async Task AdjustBracketAsync(
+    /// <summary>
+    /// Settles a position the venue already closed on its own bracket.
+    /// </summary>
+    /// <remarks>
+    /// The venue's trade history is the record here, not our candle logic: it carries the fill price,
+    /// the commission and the realised PnL of the close. Returns false when the position is still open
+    /// (the common case) or when the history cannot be read, so a failed read never fabricates a close.
+    /// </remarks>
+    private async Task<bool> SettleVenueClosedPositionAsync(
+        TradingBot bot,
+        BotPosition position,
+        IProtectiveOrderBroker protective,
+        VenueCredentials? creds,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var live = await protective.GetPositionAsync(position.Symbol, position.Direction, creds, cancellationToken);
+        if (live is not { Quantity: 0m })
+            return false;
+
+        var report = await protective.TryReadCloseAsync(
+            position.Symbol, position.Direction, position.OpenedAt, creds, cancellationToken);
+        if (report is null)
+            return false;
+
+        // One leg filled and flattened the position; the sibling leg is still resting at the venue.
+        // Cancel this position's two legs by ownership id (idempotent when both are already gone), and only
+        // after the close report proves the venue filled.
+        await protective.CancelBracketAsync(position.Symbol, position.Id, creds, cancellationToken);
+
+        // Which leg fired is derived, never assumed as `Manual`: the venue's history carries the fill, not
+        // the order that produced it, and this path only runs for closes the venue made on its own — an
+        // operator close is placed by us and settles above. A venue close recorded as `Manual` told the
+        // dashboard a human had intervened when nobody had.
+        var reason = PositionAccounting.MapVenueClose(
+            position.AverageEntryPrice,
+            report.ExitPrice,
+            position.Direction,
+            position.TakeProfitPrice,
+            position.StopLossPrice);
+
+        position.Status = PositionStatus.Closed;
+        position.AverageExitPrice = report.ExitPrice;
+        position.ClosedAt = report.ClosedAtUtc;
+        if (CandleInterval.TryToTimeSpan(bot.Interval, out var heldInterval))
+        {
+            position.BarsHeld = PositionAccounting.BarsBetween(
+                position.OpenedFromCandleOpenTime == default ? position.OpenedAt : position.OpenedFromCandleOpenTime, report.ClosedAtUtc, heldInterval);
+        }
+        // The venue's trade history is per exchange connection, shared by every bot on it, so
+        // report.RealizedPnl/Fees sum all co-closing positions. Settle from this position's own entry
+        // and quantity and charge only its share of the closing commissions (leak: 11/347 closes 2.5-7.3x).
+        var settlement = PositionAccounting.SettleVenueClose(
+            position.AverageEntryPrice,
+            report.ExitPrice,
+            position.Quantity,
+            position.Direction,
+            position.FeesPaid,
+            report.ClosingFees,
+            report.ClosedQuantity);
+        position.FeesPaid = settlement.FeesPaid;
+        position.RealizedPnl += settlement.RealizedPnl;
+        position.UnrealizedPnl = null;
+        position.CloseReason = reason;
+        await positions.UpdateAsync(position, saveNow: true, cancellationToken);
+
+        await audit.AppendAsync(
+            new BotAuditEntry(
+                correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
+                $"Venue closed {position.Symbol} at {report.ExitPrice} ({reason}); " +
+                $"realised {position.RealizedPnl} after {position.FeesPaid} fees",
+                BotId: bot.Id, Symbol: position.Symbol, BotPositionId: position.Id,
+                Detail: new { report.ExitPrice, position.RealizedPnl, position.FeesPaid, report.ClosedQuantity, report.ClosingFees, closeReason = reason.ToString() }),
+            cancellationToken);
+
+        return true;
+    }
+
+    private const string UnprotectedReason = "unprotected_position";
+
+    /// <summary>
+    /// Brings the open position in line with the venue: settles one the bracket already closed, and restores
+    /// the bracket of one that lost it. Null when there is nothing left to do and the tick may go on.
+    /// </summary>
+    private async Task<TickOutcome?> SyncVenuePositionAsync(
+        TradingBot bot, string correlationId, CancellationToken cancellationToken)
+    {
+        if (!options.Value.VenueBracketOrders
+            || await LoadOpenPositionAsync(bot, cancellationToken) is not { } position
+            || brokers.Resolve(bot.OperatingMode, bot.Venue) is not IProtectiveOrderBroker protective)
+        {
+            return null;
+        }
+
+        var creds = await ResolveCredentialsAsync(bot, cancellationToken);
+        if (await SettleVenueClosedPositionAsync(bot, position, protective, creds, correlationId, cancellationToken))
+        {
+            return new TickOutcome(TickResult.Hold, correlationId,
+                Message: "the venue closed this position on its bracket; the book is settled");
+        }
+
+        // An unreadable venue is not proof of a naked position; the next tick asks again.
+        if (await protective.IsBracketRestingAsync(
+                position.Symbol, position.Id, position.Quantity, creds, cancellationToken) is not false)
+            return null;
+
+        // A leg may have fired between the two reads, so the position is confirmed live last.
+        if (await protective.GetPositionAsync(position.Symbol, position.Direction, creds, cancellationToken)
+            is not { Quantity: > 0m })
+            return null;
+
+        await protective.CancelBracketAsync(position.Symbol, position.Id, creds, cancellationToken);
+        return await ProtectOrFlattenAsync(bot, position, protective, creds, correlationId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Rests the position's bracket at the venue, or closes the position when the venue refuses it: a
+    /// position without a stop is not held. Null when it is protected (or never had levels to protect).
+    /// </summary>
+    private async Task<TickOutcome?> ProtectOrFlattenAsync(
+        TradingBot bot,
+        BotPosition position,
+        IProtectiveOrderBroker protective,
+        VenueCredentials? creds,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (position.TakeProfitPrice is not { } takeProfit || position.StopLossPrice is not { } stopLoss)
+            return null;
+
+        var rules = await instrumentRules.GetRulesAsync(bot.Venue, position.Symbol, cancellationToken);
+        var bracket = await protective.PlaceBracketAsync(
+            new ProtectiveBracketRequest(
+                position.Symbol, position.Direction, takeProfit, stopLoss, rules.TickSize,
+                position.Quantity, position.Id),
+            creds, cancellationToken);
+
+        await audit.AppendAsync(
+            new BotAuditEntry(
+                correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
+                $"Protective bracket {(bracket.Placed ? "placed" : "NOT placed, closing the position")}: {bracket.Detail}",
+                BotId: bot.Id, Symbol: position.Symbol, BotPositionId: position.Id,
+                Detail: new
+                {
+                    bracket.Placed,
+                    bracket.TakeProfitOrderId,
+                    bracket.StopLossOrderId,
+                    position.Quantity,
+                    TakeProfitClientAlgoId = ProtectiveBracketIds.TakeProfitClientId(position.Id),
+                    StopLossClientAlgoId = ProtectiveBracketIds.StopLossClientId(position.Id),
+                }),
+            cancellationToken);
+
+        if (bracket.Placed)
+            return null;
+
+        var now = DateTime.UtcNow;
+        var decision = new StrategyDecision
+        {
+            BotId = bot.Id,
+            OperatingMode = bot.OperatingMode,
+            Symbol = position.Symbol,
+            Interval = bot.Interval,
+            // The wall clock, not a candle: this candle's one decision slot may already hold the entry.
+            CandleOpenTime = now,
+            CandleWindowDigest = string.Empty,
+            Action = BotDecisionAction.Close,
+            Direction = position.Direction,
+            ReasonCode = UnprotectedReason,
+            Confidence = 1d,
+            EntryPrice = position.LastMarkPrice ?? position.AverageEntryPrice,
+            TakeProfitPrice = takeProfit,
+            StopLossPrice = stopLoss,
+            ModelId = "safety-exit",
+            ModelVersion = UnprotectedReason,
+            EngineRequestId = correlationId,
+            Warning = $"the venue refused the protective bracket: {bracket.Detail}",
+        };
+        await decisions.AddAsync(decision, saveNow: true, cancellationToken);
+
+        return await ActOnDecisionCoreAsync(
+            bot, decision, BotDecisionAction.Close, position, [], correlationId, now, cancellationToken);
+    }
+
+    /// <summary>Marks the position to a closed candle: the loss limits count what is lost on paper.</summary>
+    private async Task MarkPositionAsync(
+        BotPosition position, MarketCandleData candle, CancellationToken cancellationToken)
+    {
+        var sign = position.Direction == TradeDirection.Long ? 1m : -1m;
+        var worst = position.Direction == TradeDirection.Long ? candle.Low : candle.High;
+
+        position.UnrealizedPnl =
+            sign * (candle.Close - position.AverageEntryPrice) * position.Quantity
+            + position.RealizedPnl - position.FeesPaid;
+        position.MaxAdverseExcursion = Math.Max(
+            position.MaxAdverseExcursion, -sign * (worst - position.AverageEntryPrice) * position.Quantity);
+        position.LastMarkPrice = candle.Close;
+        position.LastMarkedAt = candle.CloseTime.UtcDateTime;
+        await positions.UpdateAsync(position, saveNow: true, cancellationToken);
+    }
+
+    /// <summary>Moves the bracket on the book and at the venue. Non-null when that ended in a close.</summary>
+    private async Task<TickOutcome?> AdjustBracketAsync(
         TradingBot bot,
         BotPosition? openPosition,
         MlBotDecision response,
@@ -1299,7 +1906,7 @@ public sealed class BotTickExecutor(
         CancellationToken cancellationToken)
     {
         if (openPosition is null || response.Levels is null)
-            return;
+            return null;
 
         // Same override as a fresh decision: an ATR-configured bot trails in ATR multiples, not
         // percent. The direction is the open position's — that is the side the bracket protects.
@@ -1309,16 +1916,25 @@ public sealed class BotTickExecutor(
             response.Levels,
             isLong: openPosition.Direction == TradeDirection.Long);
 
-        openPosition.TakeProfitPrice = effectiveLevels.TakeProfitPrice;
-        openPosition.StopLossPrice = effectiveLevels.StopLossPrice;
+        // A missing level keeps the old one: an adjustment may move a stop, never remove it.
+        openPosition.TakeProfitPrice = effectiveLevels.TakeProfitPrice ?? openPosition.TakeProfitPrice;
+        openPosition.StopLossPrice = effectiveLevels.StopLossPrice ?? openPosition.StopLossPrice;
         await positions.UpdateAsync(openPosition, saveNow: true, cancellationToken);
 
         await audit.AppendAsync(
             new BotAuditEntry(
                 correlationId, BotAuditEventType.PositionChanged, bot.OperatingMode,
-                $"Bracket moved to TP {response.Levels.TakeProfitPrice} / SL {response.Levels.StopLossPrice}",
+                $"Bracket moved to TP {openPosition.TakeProfitPrice} / SL {openPosition.StopLossPrice}",
                 BotId: bot.Id, Symbol: bot.Symbol, BotPositionId: openPosition.Id),
             cancellationToken);
+
+        if (!options.Value.VenueBracketOrders
+            || brokers.Resolve(bot.OperatingMode, bot.Venue) is not IProtectiveOrderBroker protective)
+            return null;
+
+        var creds = await ResolveCredentialsAsync(bot, cancellationToken);
+        await protective.CancelBracketAsync(openPosition.Symbol, openPosition.Id, creds, cancellationToken);
+        return await ProtectOrFlattenAsync(bot, openPosition, protective, creds, correlationId, cancellationToken);
     }
 
     /// <summary>
@@ -1354,6 +1970,18 @@ public sealed class BotTickExecutor(
         {
             var order = await exchangeOrders.TableNoTracking
                 .FirstOrDefaultAsync(o => o.OrderIntentId == intent.Id, cancellationToken);
+
+            // Submitted with no recorded answer: the tick died while the venue was being asked, so the order
+            // may be live. Older rows are history from before this check and stay as they are.
+            if (order is null && intent.SubmittedAt > DateTime.UtcNow.AddDays(-1))
+            {
+                intent.Status = OrderIntentStatus.Ambiguous;
+                intent.StatusReason = "the tick ended before the venue's answer was recorded";
+                await intents.UpdateAsync(intent, saveNow: true, cancellationToken);
+                throw new BotFaultException(
+                    $"order {intent.ClientOrderId} has no recorded outcome and must be reconciled");
+            }
+
             if (order is null || order.FilledQuantity <= 0)
                 continue;
 
@@ -1368,17 +1996,42 @@ public sealed class BotTickExecutor(
             if (fillRows.Count == 0)
                 continue;
 
-            if (open is not null && decision.Action == BotDecisionAction.Close)
+            // PartiallyFilled is only written after the position was updated; applying it again would sell
+            // the same quantity twice on the book.
+            var applied = intent.Status != OrderIntentStatus.Submitted
+                          || await positions.TableNoTracking.AnyAsync(
+                              p => p.OpenedByOrderIntentId == intent.Id || p.ClosedByOrderIntentId == intent.Id,
+                              cancellationToken);
+
+            if (!applied && open is null && decision.Action == BotDecisionAction.Open)
+            {
+                // No bracket yet: SyncVenuePositionAsync finds it missing later in this same tick.
+                open = await ApplyToPositionAsync(
+                    bot, decision, intent, order, fillRows, BotDecisionAction.Open, null, cancellationToken);
+            }
+            else if (!applied && open is not null && decision.Action == BotDecisionAction.Close)
             {
                 var settled = await ApplyToPositionAsync(
                     bot, decision, intent, order, fillRows, BotDecisionAction.Close, open, cancellationToken);
 
                 // A settled close is a labelled example. Without this the fast calibration loop never sees
                 // a trade that was rescued by reconciliation — the very trades most worth learning from.
-                if (settled is not null)
-                    await ReportTradeOutcomeAsync(
-                        bot, decision, settled, Array.Empty<MarketCandleData>(), correlationId,
-                        CancellationToken.None);
+                if (settled is { Status: PositionStatus.Closed })
+                {
+                    if (options.Value.VenueBracketOrders
+                        && brokers.Resolve(bot.OperatingMode, bot.Venue) is IProtectiveOrderBroker protective)
+                    {
+                        await protective.CancelBracketAsync(
+                            settled.Symbol, settled.Id,
+                            await ResolveCredentialsAsync(bot, cancellationToken), cancellationToken);
+                    }
+
+                    open = null;
+                    if (decision.ReasonCode != UnprotectedReason)
+                        await ReportTradeOutcomeAsync(
+                            bot, decision, settled, Array.Empty<MarketCandleData>(), correlationId,
+                            CancellationToken.None);
+                }
             }
 
             intent.Status = OrderIntentStatus.Filled;
@@ -1401,6 +2054,69 @@ public sealed class BotTickExecutor(
                  && p.OperatingMode == bot.OperatingMode
                  && p.Status == PositionStatus.Open,
             cancellationToken);
+
+    /// <summary>
+    /// What the venue charged for the order that just filled, or null when it cannot be read.
+    /// </summary>
+    /// <remarks>
+    /// Best effort and on the tick's own budget: a commission read that fails must never turn a filled order
+    /// into a failed tick, so every failure path returns null and the fill is booked without a fee. That is
+    /// the honest degradation — an unknown fee is reported as unknown, not as zero profit.
+    /// </remarks>
+    private async Task<decimal?> TryReadVenueCommissionAsync(
+        IBroker broker,
+        string symbol,
+        string? venueOrderId,
+        VenueCredentials? credentials,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (broker is not ICommissionReader reader || string.IsNullOrWhiteSpace(venueOrderId))
+            return null;
+
+        var commission = await reader.TryReadCommissionAsync(symbol, venueOrderId, credentials, cancellationToken);
+
+        if (commission is null)
+        {
+            logger.LogDebug(
+                "Commission for {Symbol} order {VenueOrderId} could not be read (correlation {CorrelationId}); " +
+                "the fill is booked without it",
+                symbol, venueOrderId, correlationId);
+        }
+
+        return commission;
+    }
+
+    /// <summary>
+    /// Moves the open position's holding clock to the candle being evaluated, before anything reads it.
+    /// </summary>
+    /// <remarks>
+    /// The engine is handed <c>bars_held</c> on every tick and the holding-period exit keys off the same
+    /// number, so a clock that never advances means a position can never time out on paper, the tearsheet
+    /// reports every trade as instant, and the online learner labels its examples with a zero it did not
+    /// observe. Recomputed from candle stamps rather than incremented, so a missed tick self-heals.
+    /// </remarks>
+    private async Task AdvanceBarsHeldAsync(
+        TradingBot bot,
+        BotPosition? position,
+        DateTime candleOpenTime,
+        TimeSpan interval,
+        CancellationToken cancellationToken)
+    {
+        if (position is null || interval <= TimeSpan.Zero)
+            return;
+
+        var bars = PositionAccounting.BarsBetween(
+            position.OpenedFromCandleOpenTime == default ? position.OpenedAt : position.OpenedFromCandleOpenTime, candleOpenTime, interval);
+
+        if (bars == position.BarsHeld)
+            return;
+
+        position.BarsHeld = bars;
+        await positions.UpdateAsync(position, saveNow: true, cancellationToken);
+        logger.LogDebug(
+            "Bot {BotId} {Symbol}: held {Bars} candles", bot.Id, position.Symbol, bars);
+    }
 
     private async Task MarkEvaluatedAsync(TradingBot bot, DateTime candleOpenTime, CancellationToken cancellationToken)
     {
@@ -1450,6 +2166,8 @@ public sealed class BotTickExecutor(
         "stop_loss_touched" => PositionCloseReason.StopLossTouched,
         "max_holding_periods_reached" => PositionCloseReason.MaxHoldingPeriodsReached,
         "direction_reversed" => PositionCloseReason.DirectionReversed,
+        UnprotectedReason => PositionCloseReason.Unprotected,
+        PortfolioSlot.TargetGone or PortfolioSlot.Resized => PositionCloseReason.Rebalanced,
         _ => PositionCloseReason.Manual,
     };
 }

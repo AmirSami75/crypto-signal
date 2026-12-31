@@ -71,7 +71,10 @@ export function DashboardLayout() {
   const isPaper = mode.toUpperCase() === 'PAPER'
 
   const mainNav: NavEntry[] = [
+    { to: ROUTES.live, label: fa.nav.live, icon: <PulseIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.overview, label: fa.nav.overview, icon: <GridIcon /> },
+    { to: ROUTES.fleet, label: fa.nav.fleet, icon: <EyeIcon />, permission: PERMISSIONS.botGet },
+    { to: ROUTES.portfolio, label: fa.nav.portfolio, icon: <ChipIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.desk, label: fa.nav.desk, icon: <DeskIcon />, permission: PERMISSIONS.botGet },
     { to: ROUTES.signal, label: fa.nav.signal, icon: <PulseIcon />, permission: PERMISSIONS.signalGet },
     { to: ROUTES.bots, label: fa.nav.bots, icon: <BotIcon />, permission: PERMISSIONS.botGet },
@@ -121,9 +124,9 @@ export function DashboardLayout() {
   const renderSidebar = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       <div className="flex h-(--app-header-height) shrink-0 items-center gap-2.5 border-b border-line px-4">
-        <Link to={ROUTES.overview} onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
+        <Link to={ROUTES.home} onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
           <BrandMark />
-          <span className="truncate text-sm font-semibold">{fa.app.name}</span>
+          <span className="truncate text-sm font-semibold tracking-tight">{fa.app.name}</span>
         </Link>
 
         {/* Only the drawer gets a close button; the persistent sidebar has nothing to close.
@@ -142,8 +145,11 @@ export function DashboardLayout() {
 
       {/* The operating mode is the platform's safety invariant, so it is always on screen — not
           folded into a menu. */}
-      <div className="m-3 shrink-0 rounded-xl border border-line bg-surface-muted/60 px-3 py-3">
-        <p className="micro-label">{fa.layout.operatingMode}</p>
+      <div className="m-3 shrink-0 rounded-md border border-line bg-surface-muted/75 px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+        <p className="micro-label flex items-center gap-2">
+          <span aria-hidden="true" className="size-1 rotate-45 bg-accent/75" />
+          {fa.layout.operatingMode}
+        </p>
         <p className="mt-2 flex items-center gap-2 text-sm">
           <StatusDot tone={isPaper ? 'accent' : 'warn'} />
           <span className="num font-semibold text-ink">{mode}</span>
@@ -164,14 +170,14 @@ export function DashboardLayout() {
           otherwise walk the whole menu before reaching the content. */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:end-3 focus:z-50 focus:rounded-lg focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-accent-on"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:end-3 focus:z-50 focus:rounded-md focus:border focus:border-accent-fill focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-on"
       >
         {fa.layout.skipToContent}
       </a>
 
       {/* Persistent sidebar, wide screens. First grid column, so `dir="rtl"` places it on the right;
           `border-e` is the edge that faces the content, which is the left in RTL. */}
-      <aside className="sticky top-0 z-10 hidden h-dvh flex-col border-e border-line bg-surface/85 backdrop-blur-xl lg:flex">
+      <aside className="sticky top-0 z-10 hidden h-dvh flex-col border-e border-line bg-surface/90 backdrop-blur-xl lg:flex">
         {renderSidebar()}
       </aside>
 
@@ -179,7 +185,7 @@ export function DashboardLayout() {
       {isDrawerOpen && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-scrim lg:hidden"
+            className="fixed inset-0 z-40 bg-scrim backdrop-blur-[2px] lg:hidden"
             onClick={() => setIsDrawerOpen(false)}
             aria-hidden="true"
           />
@@ -195,7 +201,7 @@ export function DashboardLayout() {
       )}
 
       <div className="relative z-10 flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-(--app-header-height) shrink-0 items-center gap-2 border-b border-line bg-ground/70 px-3 backdrop-blur-xl sm:px-5 lg:px-7">
+        <header className="sticky top-0 z-30 flex h-(--app-header-height) shrink-0 items-center gap-2 border-b border-line bg-ground/80 px-3 backdrop-blur-xl sm:px-5 lg:px-7">
           <IconButton
             label={fa.common.openMenu}
             aria-expanded={isDrawerOpen}
@@ -205,7 +211,12 @@ export function DashboardLayout() {
             <MenuIcon />
           </IconButton>
 
-          {currentSection && <p className="truncate text-sm font-semibold">{currentSection.label}</p>}
+          {currentSection && (
+            <p className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">
+              <span aria-hidden="true" className="size-1.5 shrink-0 rotate-45 bg-accent" />
+              <span className="truncate">{currentSection.label}</span>
+            </p>
+          )}
 
           {/* ms-auto pushes the controls to the trailing edge — left in RTL. */}
           <div className="ms-auto flex items-center gap-1 sm:gap-2">
@@ -220,7 +231,7 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full min-w-0 max-w-[84rem] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
+        <main id="main-content" className="mx-auto w-full min-w-0 max-w-[84rem] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>
       </div>
@@ -244,7 +255,10 @@ function NavGroup({
 
   return (
     <div>
-      <p className="micro-label px-3 pb-2">{title}</p>
+      <p className="micro-label flex items-center gap-2 px-3 pb-2">
+        <span aria-hidden="true" className="size-1 rotate-45 bg-accent/70" />
+        {title}
+      </p>
       <ul className="space-y-0.5">
         {entries.map((entry) => (
           <li key={entry.to}>
@@ -253,10 +267,10 @@ function NavGroup({
               onClick={onNavigate}
               className={({ isActive }) =>
                 [
-                  'nav-rail flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm transition-colors',
+                  'nav-rail flex h-10 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors',
                   isActive
-                    ? 'bg-accent/12 font-semibold text-accent-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                    : 'text-ink-soft hover:bg-surface-muted hover:text-ink',
+                    ? 'border-accent/35 bg-accent/10 font-semibold text-accent-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+                    : 'border-transparent text-ink-soft hover:border-line hover:bg-surface-muted hover:text-ink',
                 ].join(' ')
               }
             >
@@ -305,9 +319,9 @@ function UserMenu({ onLogout, isLoggingOut }: { onLogout: () => void; isLoggingO
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={fa.layout.userMenu}
-        className="flex h-9 items-center gap-2 rounded-xl ps-1 pe-2 text-sm transition-colors hover:bg-surface-muted"
+        className="flex h-9 items-center gap-2 rounded-md border border-transparent ps-1 pe-2 text-sm transition-colors hover:border-line hover:bg-surface-muted"
       >
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent/12 text-xs font-bold text-accent-ink">
+        <span className="grid size-7 shrink-0 place-items-center rounded-md border border-accent/35 bg-accent/10 text-xs font-bold text-accent-ink">
           {session.fullName.trim().charAt(0) || session.userName.charAt(0)}
         </span>
         {/* dir="auto" so the ellipsis lands at the end of the name rather than the end of the *box*.
@@ -325,9 +339,9 @@ function UserMenu({ onLogout, isLoggingOut }: { onLogout: () => void; isLoggingO
         // the viewport — on the left in RTL.
         <div
           role="menu"
-          className="absolute end-0 mt-2 w-60 overflow-hidden rounded-xl border border-line bg-surface shadow-float"
+          className="panel absolute end-0 mt-2 w-60 overflow-hidden rounded-md shadow-float"
         >
-          <div className="border-b border-line p-3">
+          <div className="border-b border-line bg-surface-raised/40 p-3">
             <p dir="auto" className="truncate text-sm font-semibold">
               {session.fullName || session.userName}
             </p>
@@ -348,7 +362,7 @@ function UserMenu({ onLogout, isLoggingOut }: { onLogout: () => void; isLoggingO
             <NavLink
               to={ROUTES.changePassword}
               role="menuitem"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink"
+              className="flex items-center gap-2.5 rounded-md border border-transparent px-3 py-2 text-sm text-ink-soft transition-colors hover:border-line hover:bg-surface-muted hover:text-ink"
             >
               <KeyIcon />
               {fa.auth.changePasswordTitle}
@@ -359,7 +373,7 @@ function UserMenu({ onLogout, isLoggingOut }: { onLogout: () => void; isLoggingO
               role="menuitem"
               onClick={onLogout}
               disabled={isLoggingOut}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger-ink transition-colors hover:bg-danger/10 disabled:opacity-60"
+              className="flex w-full items-center gap-2.5 rounded-md border border-transparent px-3 py-2 text-sm text-danger-ink transition-colors hover:border-danger/30 hover:bg-danger/10 disabled:opacity-60"
             >
               <LogoutIcon />
               {isLoggingOut ? fa.auth.loggingOut : fa.auth.logout}
@@ -405,6 +419,16 @@ function CloseIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="size-4.5" aria-hidden="true">
       <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** An open eye — the god's-eye fleet wall. */
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={iconClass} aria-hidden="true">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   )
 }

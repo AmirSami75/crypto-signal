@@ -36,25 +36,23 @@ export function StatCard({
   /** Optional icon rendered at the inline-end of the label row, before `trailing`. */
   icon?: ReactNode
 }) {
-  // A soft vertical bloom rather than a hard bar: the tone should read as light coming off the card
-  // edge, not as a coloured stripe glued to it.
   const bar: Record<NonNullable<typeof tone>, string> = {
-    neutral: 'bg-gradient-to-b from-line-strong to-transparent',
-    accent: 'bg-gradient-to-b from-accent to-transparent',
-    success: 'bg-gradient-to-b from-success to-transparent',
-    warn: 'bg-gradient-to-b from-warn to-transparent',
-    danger: 'bg-gradient-to-b from-danger to-transparent',
+    neutral: 'bg-linear-to-b from-line-strong to-transparent',
+    accent: 'bg-linear-to-b from-accent to-transparent',
+    success: 'bg-linear-to-b from-success to-transparent',
+    warn: 'bg-linear-to-b from-warn to-transparent',
+    danger: 'bg-linear-to-b from-danger to-transparent',
   }
   return (
     <Card as="article" className={`group p-5 transition-colors hover:border-line-strong ${className}`}>
       <div className="flex items-start gap-3">
-        {tone && <span aria-hidden="true" className={`mt-0.5 w-1 shrink-0 self-stretch rounded-full ${bar[tone]}`} />}
+        {tone && <span aria-hidden="true" className={`mt-0.5 w-0.5 shrink-0 self-stretch rounded-[1px] ${bar[tone]}`} />}
         <p className="micro-label min-w-0 flex-1">{label}</p>
         {icon}
         {trailing}
       </div>
 
-      <p className="stat-value mt-3 text-[1.75rem] font-semibold text-ink">{value}</p>
+      <p className="stat-value mt-3 text-[1.75rem] text-ink sm:text-[1.9rem]">{value}</p>
       {delta && <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{delta}</p>}
       {caption && <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{caption}</p>}
     </Card>

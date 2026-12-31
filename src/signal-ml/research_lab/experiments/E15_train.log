@@ -1,0 +1,19 @@
+[start] E15 2026-12-27T14:09:00.900207+00:00 avail=6863MB
+[data] sha256 majors=638dd33384a73f3333e02fd406031be10096107ad5f9400e25253ca6912b950c alts=e69626ca2c4355cacf360045a495caa8a430f70c52e26a49ca976a3f0a5be69b
+[load dev] rows=4,273,668 symbols=19 mean_r_net=-0.568016 t=4.6s mem=1634MB avail=5844MB
+[load reuse] rows=2,637,880 symbols=19 mean_r_net=-0.513901 t=2.9s mem=2331MB avail=5155MB
+[book reuse] groups=1,318,940 t=0.1s
+[mem after load] rss=2342MB peak=3401MB avail=5139MB
+[fit HGB A] rows=2,937,326 factor=1/1 trees=1 fit=9.9s val_scores_ll=0.670539 mem=3136MB avail=4242MB
+[fit HGB B] rows=4,273,668 factor=1/1 trees=44 fit=42.9s val_scores_ll=0.662712 mem=2462MB avail=5481MB
+[fit LGBM C] rows=4,273,668 factor=1/1 trees=88 fit=35.7s valid_ll=0.661951 mem=2795MB avail=4503MB
+[fit LGBM D] rows=4,273,668 factor=1/1 trees=91 fit=37.7s valid_ll=0.661901 mem=2804MB avail=4422MB
+[select] selected=D reuse_ll=0.661901 iter=91 | A:0.670539 B:0.662712 C:0.661951 D:0.661901
+[mem before holdout] rss=1526MB peak=6482MB avail=5727MB
+[load holdout] rows=994,080 symbols=19 mean_r_net=-0.470870 t=1.8s mem=2481MB avail=4753MB
+[book holdout] groups=497,040 t=0.0s
+[holdout] verdict=REJECT trades=2163 mean=-0.1003938489399809 lb95=-0.15673422227204614 pf=0.8590037002726953 ece=0.006576842489442301
+[artifact] saved e15_selected_model.joblib 0.94MB + e15_selected_config.json 0.0029MB
+[write] /home/sudoix/Desktop/project/crypto-signal/src/signal-ml/research_lab/experiments/E15_RESULT.md and /home/sudoix/Desktop/project/crypto-signal/src/signal-ml/research_lab/experiments/E15_metrics.json
+[ledger] appended E15 to LEDGER.json and LEDGER.jsonl
+[done] total 153.4s peak=6482MB verdict=REJECT

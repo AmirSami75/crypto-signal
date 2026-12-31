@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { fa } from './i18n/fa'
-import { PERMISSIONS } from './auth/permissions'
+import { useAuth } from './auth/AuthContext'
+import { PERMISSIONS, can } from './auth/permissions'
 import { RequireAnonymous, RequireAuth, RequirePermission } from './auth/RequireAuth'
 import { AuthLayout } from './layouts/AuthLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
@@ -10,9 +11,12 @@ import { BotMonitorPage } from './pages/BotMonitorPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { ConnectionsPage } from './pages/ConnectionsPage'
 import { DeskPage } from './pages/DeskPage'
+import { FleetPage } from './pages/FleetPage'
 import { KillSwitchesPage } from './pages/KillSwitchesPage'
+import { LivePage } from './pages/LivePage'
 import { LoginHistoryPage } from './pages/LoginHistoryPage'
 import { MlEnginePage } from './pages/MlEnginePage'
+import { PortfolioPage } from './pages/PortfolioPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -45,6 +49,12 @@ import { ROUTES } from './routes'
  * answer as looking for the link. Both are conveniences: `[CustomAuthorize]` on the server is what
  * actually decides.
  */
+function HomeRedirect() {
+  const { session } = useAuth()
+  // Signed out also goes to the live page: its guard asks for the login and comes back.
+  return <Navigate to={!session || can(session, PERMISSIONS.botGet) ? ROUTES.live : ROUTES.overview} replace />
+}
+
 export const router = createBrowserRouter([
   {
     element: (
@@ -70,7 +80,23 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
+      {
+        path: ROUTES.live,
+        element: (
+          <RequirePermission permission={PERMISSIONS.botGet}>
+            <LivePage />
+          </RequirePermission>
+        ),
+      },
       { path: ROUTES.overview, element: <OverviewPage /> },
+      {
+        path: ROUTES.fleet,
+        element: (
+          <RequirePermission permission={PERMISSIONS.botGet}>
+            <FleetPage />
+          </RequirePermission>
+        ),
+      },
       {
         path: ROUTES.desk,
         element: (
@@ -128,6 +154,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: ROUTES.portfolio,
+        element: (
+          <RequirePermission permission={PERMISSIONS.botGet}>
+            <PortfolioPage />
+          </RequirePermission>
+        ),
+      },
+      {
         path: ROUTES.scanner,
         element: (
           <RequirePermission permission={PERMISSIONS.scannerGet}>
@@ -179,6 +213,6 @@ export const router = createBrowserRouter([
   },
 
   // `replace` so the back button does not land on the redirect and fire it again.
-  { path: '/', element: <Navigate to={ROUTES.overview} replace /> },
+  { path: ROUTES.home, element: <HomeRedirect /> },
   { path: '*', element: <NotFoundPage /> },
 ])

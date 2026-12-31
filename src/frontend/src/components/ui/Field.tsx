@@ -25,7 +25,7 @@ export function Field({ label, error, hint, required = false, children }: FieldP
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-[0.8125rem] font-medium text-ink-soft">
         {label}
         {required && (

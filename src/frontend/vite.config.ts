@@ -19,6 +19,9 @@ export default defineConfig({
     proxy: {
       '/api': apiTarget,
       '/health': apiTarget,
+      // The fleet SignalR hub. `ws: true` is what carries the upgrade; the /negotiate call is an
+      // ordinary POST that the same rule forwards. Same-origin for the browser, so no CORS story.
+      '/hubs': { target: apiTarget, ws: true },
     },
   },
 })

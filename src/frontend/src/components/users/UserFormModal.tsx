@@ -358,7 +358,7 @@ export function UserFormModal({
             </span>
           </legend>
 
-          <div className="rounded-xl border border-line p-1.5">
+          <div className="rounded-md border border-line bg-surface-muted/35 p-1.5">
             {roles.isLoading ? (
               <div className="space-y-2 p-2">
                 <Skeleton className="h-5 w-40" />

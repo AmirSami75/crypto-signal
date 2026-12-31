@@ -11,8 +11,8 @@ import type { ReactNode } from 'react'
 export type TrendDirection = 'up' | 'down' | 'flat'
 
 const TONES: Record<TrendDirection, string> = {
-  up: 'border-success/25 bg-success/10 text-success-ink',
-  down: 'border-danger/25 bg-danger/10 text-danger-ink',
+  up: 'border-success/35 bg-success/10 text-success-ink',
+  down: 'border-danger/35 bg-danger/10 text-danger-ink',
   flat: 'border-line bg-surface-muted text-ink-muted',
 }
 
@@ -36,7 +36,7 @@ export function TrendPill({
     <span
       role="img"
       aria-label={label}
-      className={`num inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium leading-none ${TONES[direction]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[0.6875rem] font-medium uppercase leading-none tracking-[0.04em] ${TONES[direction]} ${className}`}
     >
       <span aria-hidden="true">{GLYPHS[direction]}</span>
       {label}

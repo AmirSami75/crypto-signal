@@ -114,6 +114,31 @@ public sealed class BinanceFuturesTestnetBrokerSafetyTests
     }
 
     [Fact]
+    public async Task An_order_timeout_is_ambiguous_because_the_venue_may_hold_it()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.Respond("/fapi/v1/leverage", HttpStatusCode.OK, "{}");
+        handler.Respond("/fapi/v1/order", HttpStatusCode.RequestTimeout, ""); // how the transport reports its own timeout
+
+        var placement = await MakeBroker(handler).PlaceAsync(Opening(OrderSide.Buy, TradeDirection.Long), Creds);
+
+        Assert.Equal(BrokerOutcome.Ambiguous, placement.Outcome);
+    }
+
+    [Fact]
+    public async Task A_close_never_waits_on_the_leverage_endpoint()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.Respond("/fapi/v1/leverage", HttpStatusCode.BadRequest, "{\"code\":-4161,\"msg\":\"no\"}");
+        handler.Respond("/fapi/v1/order", HttpStatusCode.OK,
+            "{\"orderId\":1,\"status\":\"FILLED\",\"executedQty\":\"0.01\",\"avgPrice\":\"100\",\"updateTime\":1}");
+
+        var placement = await MakeBroker(handler).PlaceAsync(Opening(OrderSide.Sell, TradeDirection.Long), Creds);
+
+        Assert.Equal(BrokerOutcome.Accepted, placement.Outcome);
+    }
+
+    [Fact]
     public async Task Duplicate_client_order_id_is_idempotent()
     {
         var handler = new FakeHttpMessageHandler();

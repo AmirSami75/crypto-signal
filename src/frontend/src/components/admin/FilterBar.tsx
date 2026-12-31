@@ -23,7 +23,7 @@ export function FilterBar({
   onClear: () => void
 }) {
   return (
-    <section aria-label={fa.table.filters} className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <section aria-label={fa.table.filters} className="space-y-3 rounded-md border border-line bg-surface p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
 
       {isFiltered && (

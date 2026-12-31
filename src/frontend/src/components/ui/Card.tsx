@@ -23,9 +23,9 @@ export function Card({ children, className = '', muted = false, interactive = fa
   return (
     <Tag
       className={[
-        'rounded-2xl',
+        'rounded-md',
         muted
-          ? 'border border-transparent bg-surface-muted'
+          ? 'border border-line bg-surface-muted'
           : `panel${interactive ? ' panel-hover' : ''}`,
         className,
       ].join(' ')}

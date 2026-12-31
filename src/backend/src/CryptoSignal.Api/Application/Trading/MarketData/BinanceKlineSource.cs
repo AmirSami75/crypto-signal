@@ -124,6 +124,21 @@ public abstract class BinanceKlineSource(IHttpClientFactory httpClientFactory, I
         }
     }
 
+    public async Task<MarketCandleData?> GetFormingCandleAsync(
+        string symbol, string interval, CancellationToken cancellationToken)
+    {
+        var normalizedSymbol = symbol.Trim().ToUpperInvariant();
+        var client = httpClientFactory.CreateClient(TradingHttpClients.ForVenue(Venue));
+        using var document = await client.GetFromJsonAsync<JsonDocument>(
+            $"{KlinesPath}?symbol={Uri.EscapeDataString(normalizedSymbol)}" +
+            $"&interval={Uri.EscapeDataString(interval.Trim())}&limit=1", cancellationToken);
+        if (document is not { RootElement: { ValueKind: JsonValueKind.Array } klines } || klines.GetArrayLength() == 0)
+            return null;
+
+        var newest = ParseKline(klines[klines.GetArrayLength() - 1], normalizedSymbol);
+        return newest.CloseTime > DateTimeOffset.UtcNow ? newest : null;
+    }
+
     private MarketCandleData ParseKline(JsonElement kline, string symbol)
     {
         // [ openTime, open, high, low, close, volume, closeTime, quoteVolume, tradeCount, ... ]

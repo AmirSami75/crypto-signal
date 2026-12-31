@@ -147,7 +147,8 @@ export function SignalPage() {
           <Field label={fa.trading.symbol} hint={fa.signal.symbolHint} required>
             {ids => (
               <Input
-                {...ids}
+                id={ids.inputId}
+                aria-describedby={ids.describedBy}
                 value={symbol}
                 onChange={e => setSymbol(e.target.value.toUpperCase())}
                 placeholder="BTCUSDT"
@@ -158,7 +159,7 @@ export function SignalPage() {
 
           <Field label={fa.trading.interval} hint={fa.signal.intervalHint} required>
             {ids => (
-              <Select {...ids} value={interval} onChange={e => setInterval(e.target.value)}>
+              <Select id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid} value={interval} onChange={e => setInterval(e.target.value)}>
                 {INTERVALS.map(i => (
                   <option key={i} value={i}>
                     {i}
@@ -171,7 +172,7 @@ export function SignalPage() {
           <Field label={fa.trading.takeProfitPercent} hint={fa.signal.takeProfitHint} required>
             {ids => (
               <Input
-                {...ids}
+                id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                 type="number"
                 step="0.1"
                 min="0"
@@ -185,7 +186,7 @@ export function SignalPage() {
           <Field label={fa.trading.stopLossPercent} hint={fa.signal.stopLossHint} required>
             {ids => (
               <Input
-                {...ids}
+                id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                 type="number"
                 step="0.1"
                 min="0"
@@ -204,7 +205,7 @@ export function SignalPage() {
         {/* Venue selector */}
         <Field label={fa.trading.venueLabel}>
           {ids => (
-            <Select {...ids} value={venue} onChange={e => setVenue(e.target.value as MarketVenueName)}>
+            <Select id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid} value={venue} onChange={e => setVenue(e.target.value as MarketVenueName)}>
               {VENUES.map(v => (
                 <option key={v} value={v}>
                   {fa.trading.venue[v] ?? v}
@@ -228,7 +229,7 @@ export function SignalPage() {
             <Field label={fa.trading.minimumConfidence} hint={fa.signal.minimumConfidenceHint}>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   type="number"
                   step="0.01"
                   min="0"
@@ -243,7 +244,7 @@ export function SignalPage() {
             <Field label={fa.bots.maxHoldingPeriods} hint={fa.signal.maxHoldingHint}>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   type="number"
                   min="1"
                   value={maxHoldingPeriods}

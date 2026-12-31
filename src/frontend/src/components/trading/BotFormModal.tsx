@@ -287,13 +287,14 @@ export function BotFormModal({
     const labels = fa.bots as Record<string, unknown>
     return (
     <Field
+      key={key}
       label={String(labels[key])}
       hint={String(labels[`${key}Hint`] ?? '')}
       required={options.required}
     >
       {ids => (
         <Input
-          {...ids}
+          id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
           type="number"
           step={options.step ?? 'any'}
           min="0"
@@ -340,12 +341,12 @@ export function BotFormModal({
 
         {/* ── Identity ── */}
         <section className="space-y-4">
-          <h3 className="micro-label">{fa.bots.sectionIdentity}</h3>
+          <h3 className="micro-label border-b border-line pb-2">{fa.bots.sectionIdentity}</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={fa.bots.name} hint={fa.bots.nameHint} required>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.name}
                   onChange={e => set('name', e.target.value)}
                   disabled={isLoading}
@@ -355,7 +356,7 @@ export function BotFormModal({
             <Field label={fa.bots.description}>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.description}
                   onChange={e => set('description', e.target.value)}
                   disabled={isLoading}
@@ -367,7 +368,7 @@ export function BotFormModal({
 
         {/* ── Market ── */}
         <section className="space-y-4">
-          <h3 className="micro-label">{fa.bots.sectionMarket}</h3>
+          <h3 className="micro-label border-b border-line pb-2">{fa.bots.sectionMarket}</h3>
 
           {isEdit && (
             <Alert tone="info">
@@ -379,7 +380,7 @@ export function BotFormModal({
             <Field label={fa.trading.symbol} required>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.symbol}
                   onChange={e => set('symbol', e.target.value.toUpperCase())}
                   placeholder="BTCUSDT"
@@ -392,7 +393,7 @@ export function BotFormModal({
             <Field label={fa.trading.interval} required>
               {ids => (
                 <Select
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.interval}
                   onChange={e => set('interval', e.target.value)}
                   disabled={isEdit || isLoading}
@@ -409,7 +410,7 @@ export function BotFormModal({
             <Field label={fa.trading.venueLabel}>
               {ids => (
                 <Select
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.venue}
                   onChange={e => set('venue', e.target.value as MarketVenueName)}
                   disabled={isEdit || isLoading}
@@ -426,7 +427,7 @@ export function BotFormModal({
             <Field label={fa.trading.modeLabel}>
               {ids => (
                 <Select
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.operatingMode}
                   onChange={e => set('operatingMode', e.target.value as OperatingModeName)}
                   disabled={isEdit || isLoading}
@@ -444,7 +445,7 @@ export function BotFormModal({
 
         {/* ── Strategy ── */}
         <section className="space-y-4">
-          <h3 className="micro-label">{fa.bots.sectionStrategy}</h3>
+          <h3 className="micro-label border-b border-line pb-2">{fa.bots.sectionStrategy}</h3>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {numberField('takeProfitPercent', { required: true, step: '0.1' })}
@@ -462,7 +463,7 @@ export function BotFormModal({
             <Field label={fa.bots.expectedModelVersion} hint={fa.bots.expectedModelVersionHint}>
               {ids => (
                 <Input
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.expectedModelVersion}
                   onChange={e => set('expectedModelVersion', e.target.value)}
                   disabled={isLoading}
@@ -486,7 +487,7 @@ export function BotFormModal({
             <Field label={fa.connections.pinLabel} hint={fa.connections.pinHint}>
               {ids => (
                 <Select
-                  {...ids}
+                  id={ids.inputId} aria-describedby={ids.describedBy} isInvalid={ids.isInvalid}
                   value={form.exchangeConnectionId}
                   onChange={e => set('exchangeConnectionId', e.target.value)}
                   disabled={isLoading}
@@ -505,7 +506,7 @@ export function BotFormModal({
 
         {/* ── Risk limits ── */}
         <section className="space-y-4">
-          <h3 className="micro-label">{fa.bots.sectionLimits}</h3>
+          <h3 className="micro-label border-b border-line pb-2">{fa.bots.sectionLimits}</h3>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {limitFields.map(key => numberField(key))}

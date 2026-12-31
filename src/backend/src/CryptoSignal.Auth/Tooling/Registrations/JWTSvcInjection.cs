@@ -122,6 +122,17 @@ public static class JWTSvcInjection
                             bearerToken = cookieToken;
                         }
 
+                        // 4) A browser WebSocket cannot set an Authorization header, so SignalR's
+                        //    documented transport hands the JWT in the query string. Only the hub path
+                        //    honours it — an ordinary API URL never accepts a token that ends up in
+                        //    proxy logs and browser history.
+                        if (string.IsNullOrEmpty(bearerToken)
+                            && context.HttpContext.Request.Path.StartsWithSegments("/hubs")
+                            && context.HttpContext.Request.Query.TryGetValue("access_token", out var queryToken))
+                        {
+                            bearerToken = queryToken.ToString();
+                        }
+
                         context.Token = bearerToken;
 
                         // Console.WriteLine("[JWT DEBUG] Final context.Token: '" + context.Token + "'");

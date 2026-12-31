@@ -51,6 +51,29 @@ services:
       ML_TRAINING_CONFIG: /app/config.toml
       ML_ONLINE_TRAINING_MIN_SAMPLES: "50"
 
+  # Decides the day's portfolio book a few minutes after midnight UTC and keeps every day's fundamentals and
+  # on-chain readings. It sends no order: the API reads the file and portfolio bots follow it.
+  portfolio:
+    image: crypto-signal-ml:${IMAGE_TAG:-local}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      signal-ml:
+        condition: service_healthy
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    command: ["python", "-m", "crypto_signal.portfolio.worker"]
+    volumes:
+      - ../src/signal-ml/src:/app/src:ro
+      - ../src/signal-ml/artifacts/portfolio:/app/artifacts/portfolio
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - application
+    environment:
+      HTTP_PROXY: http://host.docker.internal:10809
+      HTTPS_PROXY: http://host.docker.internal:10809
+      PORTFOLIO_DIR: /app/artifacts/portfolio
+
   api:
     build:
       target: development
@@ -74,14 +97,29 @@ services:
       DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER: "1"
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
       DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: "true"
+      # NuGet's online vulnerability audit turns advisory-database drift into NU1903 warnings, and
+      # TreatWarningsAsErrors turns those into a failed build of a dev stack that has nothing to do
+      # with the change being compiled. The dev restore keeps the audit off so `dotnet watch` stays
+      # about code, not about advisories published since the image was built.
+      NuGetAudit: "false"
+      # Build output stays inside the container. In the mounted obj/ folder an IDE on the host restores its
+      # own package paths over the container's, and the API (with every bot) then fails to start.
+      ArtifactsPath: /tmp/artifacts
       # Bybit is a futures demo venue; allow leverage only in the local demo stack.
       Trading__Risk__SpotOnly: "false"
       Trading__Risk__MaxLeverage: "5"
       Trading__Risk__AllowShorting: "true"
       # External exchange traffic must use the host V2Ray tunnel. Internal services remain direct
       # through NO_PROXY above (db and signal-ml must never be sent through the public proxy).
-      Exchange__BinanceTestnet__ProxyUrl: http://host.docker.internal:10809
-      Exchange__BinanceFuturesTestnet__ProxyUrl: http://host.docker.internal:10809
+      #
+      # EXCEPT the Binance testnet venues: they are reachable directly from this host (measured
+      # 2026-12-02: 50/50 direct against testnet.binancefuture.com, klines and tickers, including 40
+      # parallel), while the relay cuts TLS handshakes in multi-second bursts that fault the bot —
+      # three times in 26 minutes on 2026-12-02 alone. An empty ProxyUrl makes the venue client use
+      # `UseProxy = false` (Program.cs AddVenueClient), so the demo talks to the venue with nothing in
+      # between. Mainnet and the other venues stay behind the relay: they are not reachable directly.
+      Exchange__BinanceTestnet__ProxyUrl: ""
+      Exchange__BinanceFuturesTestnet__ProxyUrl: ""
       Exchange__BinanceMainnet__ProxyUrl: http://host.docker.internal:10809
       Exchange__Bitunix__ProxyUrl: http://host.docker.internal:10809
       Exchange__Bybit__ProxyUrl: http://host.docker.internal:10809
@@ -95,6 +133,7 @@ services:
       # The same recordings the ML engine trains on, so a replayed bot and a trained model see
       # byte-identical candles. Read-only: the API replays this data, it never writes it.
       - ../src/signal-ml/data:/workspace/data/replay:ro
+      - ../src/signal-ml/artifacts/portfolio:/workspace/portfolio:ro
 
   dashboard:
     build:

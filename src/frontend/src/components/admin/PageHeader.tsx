@@ -17,9 +17,10 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-line pb-4">
       <div className="min-w-0">
-        <h1 className="text-[1.375rem] font-semibold sm:text-2xl">{title}</h1>
+        <span aria-hidden="true" className="mb-2 block h-px w-8 bg-accent" />
+        <h1 className="text-[1.375rem] font-semibold tracking-[-0.01em] sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">{subtitle}</p>}
       </div>
 

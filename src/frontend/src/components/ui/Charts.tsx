@@ -54,7 +54,7 @@ export function LineChart({ values, threshold, signed = false, height = 64, aria
   if (points.length === 0)
     return (
       <div
-        className="flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-ink-faint"
+        className="flex items-center justify-center rounded-md border border-dashed border-line bg-surface-muted/40 text-xs text-ink-faint"
         style={{ height }}
       >
         —
@@ -189,7 +189,7 @@ export function CandleChart({ candles, height = 120, ariaLabel }: CandleChartPro
   if (closes.length < 2)
     return (
       <div
-        className="flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-ink-faint"
+        className="flex items-center justify-center rounded-md border border-dashed border-line bg-surface-muted/40 text-xs text-ink-faint"
         style={{ height }}
       >
         —

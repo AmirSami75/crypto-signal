@@ -27,6 +27,13 @@ public interface IMarketDataSource
         string interval,
         int count,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The candle still moving, for a chart a person looks at. Never for a decision: see the remarks above.
+    /// Null where the venue's source does not offer it.
+    /// </summary>
+    Task<MarketCandleData?> GetFormingCandleAsync(string symbol, string interval, CancellationToken cancellationToken) =>
+        Task.FromResult<MarketCandleData?>(null);
 }
 
 /// <summary>Picks the source for a venue. Explicit selection only — a miss is an error, not a default.</summary>

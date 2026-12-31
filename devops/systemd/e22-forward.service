@@ -1,0 +1,12 @@
+[Unit]
+Description=Record the mom28-v1 paper book from public market data (sends no orders)
+StartLimitIntervalSec=6h
+StartLimitBurst=12
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Desktop/project/crypto-signal/src/signal-ml
+ExecStart=%h/Desktop/project/crypto-signal/src/signal-ml/.venv/bin/python -m research_lab.experiments.e22_forward
+TimeoutStartSec=10min
+Restart=on-failure
+RestartSec=10min

@@ -1,0 +1,227 @@
+{
+  "experiment_id": "E19-4h",
+  "timeframe": "4h",
+  "model_kind": "lgbm",
+  "description": "E15 model D parameters, pooled 3-class LightGBM, 45 features, no symbol categorical, 4h",
+  "feature_columns": [
+    "log_return_1",
+    "log_return_3",
+    "log_return_6",
+    "log_return_12",
+    "log_return_24",
+    "log_return_72",
+    "volatility_6",
+    "sma_ratio_6",
+    "volatility_24",
+    "sma_ratio_24",
+    "volatility_72",
+    "sma_ratio_72",
+    "volatility_168",
+    "sma_ratio_168",
+    "ema_ratio_12",
+    "ema_ratio_26",
+    "macd_normalized",
+    "rsi_14",
+    "atr_14_normalized",
+    "bollinger_z_20",
+    "stochastic_14",
+    "volume_log_change_1",
+    "volume_ratio_24",
+    "volume_ratio_168",
+    "candle_body",
+    "high_low_range",
+    "upper_shadow",
+    "lower_shadow",
+    "hour_sin",
+    "hour_cos",
+    "weekday_sin",
+    "weekday_cos",
+    "mtf_1d_ema_ratio",
+    "mtf_1d_close_vs_ema20",
+    "mtf_1d_atr_norm",
+    "mtf_1d_bb_pos",
+    "mtf_1d_rsi14",
+    "vol_ratio_24_288",
+    "atr_pct_rank_720",
+    "semivar_skew_24",
+    "volnorm_ret_24",
+    "take_profit_atr",
+    "stop_loss_atr",
+    "risk_reward_ratio",
+    "direction_sign"
+  ],
+  "feature_hash": "6432a8304acdfaf9422a75d9d4c40b50f3f881d70616d6985492e616080a2e3b",
+  "uses_symbol_categorical": false,
+  "model_params": {
+    "objective": "multiclass",
+    "num_class": 3,
+    "metric": "multi_logloss",
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_data_in_leaf": 20,
+    "lambda_l2": 0.0,
+    "feature_fraction": 1.0,
+    "bagging_fraction": 1.0,
+    "bagging_freq": 0,
+    "max_bin": 255,
+    "seed": 20261227,
+    "deterministic": true,
+    "num_threads": 0,
+    "verbosity": -1
+  },
+  "num_boost_round_max": 400,
+  "early_stopping_rounds": 30,
+  "best_iteration": 52,
+  "class_index_tp": 2,
+  "class_encoding": {
+    "0": "-1 SL first",
+    "1": "0 timeout",
+    "2": "+1 TP first"
+  },
+  "decision_rule": "p_TP(side) >= row p_star; sequential non-overlapping per symbol via exit_bar",
+  "sample_weight": "equal per-symbol weights (normalized mean 1), dev rows only",
+  "seed": 20261227,
+  "training_split": "dev",
+  "validation_split": "reuse",
+  "rows_used": 63076,
+  "rows_total": 63076,
+  "label_spec": "fee_aware_tb_2_1_h12_atr14_cost14",
+  "cost_bps_base": 14.0,
+  "horizon_bars": 12,
+  "bar_ns": 14400000000000,
+  "dataset_path": "research_lab/artifacts/e19_dataset_4h.parquet",
+  "dataset_sha256": "58593bdb68eb449744c3645fa9c885187c58672dad4ce258779f7e4d2b2fb6f0",
+  "reuse_row_metrics": {
+    "n": 54142,
+    "log_loss": 0.9411406258426103,
+    "ece15": 0.015129284074511492,
+    "brier_tp": 0.18824265692405576,
+    "brier_multi": 0.5653258855575449,
+    "macro_f1": 0.28726943810160677
+  },
+  "reuse_book_metrics": {
+    "trades": 602,
+    "win_rate": 0.3388704318936877,
+    "mean_net_r": -0.09493733358807689,
+    "profit_factor": 0.8479595173435314,
+    "total_net_r": -57.152274820022285,
+    "lb95": -0.18928970926626662,
+    "days_with_trades": 225
+  },
+  "holdout_row_metrics": {
+    "n": 20748,
+    "log_loss": 0.9466826795888266,
+    "ece15": 0.031483559996171195,
+    "brier_tp": 0.1955944466909957,
+    "brier_multi": 0.569224888182704,
+    "macro_f1": 0.2991885791034621
+  },
+  "holdout_book_metrics": {
+    "trades": 191,
+    "win_rate": 0.38219895287958117,
+    "mean_net_r": 0.01012600406380224,
+    "profit_factor": 1.0163026572444471,
+    "total_net_r": 1.9340667761862278,
+    "lb95": -0.19782272610286708,
+    "days_with_trades": 74
+  },
+  "fresh_dec_row_metrics": {
+    "n": 5472,
+    "log_loss": 0.9818519311246692,
+    "ece15": 0.04851688895366367,
+    "brier_tp": 0.19294668104104065,
+    "brier_multi": 0.5912439730301938,
+    "macro_f1": 0.30399599002942607
+  },
+  "fresh_dec_book_metrics": {
+    "trades": 99,
+    "win_rate": 0.3333333333333333,
+    "mean_net_r": -0.07892478272469357,
+    "profit_factor": 0.8718833806033853,
+    "total_net_r": -7.813553489744663,
+    "lb95": -0.3205333222817407,
+    "days_with_trades": 23
+  },
+  "cost_sensitivity": {
+    "14bps": {
+      "holdout": {
+        "trades": 191,
+        "win_rate": 0.38219895287958117,
+        "mean_net_r": 0.01012600406380224,
+        "profit_factor": 1.0163026572444471,
+        "total_net_r": 1.9340667761862278,
+        "lb95": -0.19782272610286708,
+        "days_with_trades": 74
+      },
+      "fresh_dec": {
+        "trades": 99,
+        "win_rate": 0.3333333333333333,
+        "mean_net_r": -0.07892478272469357,
+        "profit_factor": 0.8718833806033853,
+        "total_net_r": -7.813553489744663,
+        "lb95": -0.3205333222817407,
+        "days_with_trades": 23
+      }
+    },
+    "8bps": {
+      "holdout": {
+        "trades": 210,
+        "win_rate": 0.36666666666666664,
+        "mean_net_r": -0.02623063038502421,
+        "profit_factor": 0.9585028645423141,
+        "total_net_r": -5.5084323808550835,
+        "lb95": -0.21979933509964392,
+        "days_with_trades": 78
+      },
+      "fresh_dec": {
+        "trades": 109,
+        "win_rate": 0.3486238532110092,
+        "mean_net_r": -0.0738436455300095,
+        "profit_factor": 0.8798793168845366,
+        "total_net_r": -8.048957362771034,
+        "lb95": -0.2960303796979267,
+        "days_with_trades": 23
+      }
+    },
+    "4bps": {
+      "holdout": {
+        "trades": 220,
+        "win_rate": 0.36818181818181817,
+        "mean_net_r": -0.011015349491076036,
+        "profit_factor": 0.9823282622532321,
+        "total_net_r": -2.423376888036728,
+        "lb95": -0.1925514232184504,
+        "days_with_trades": 80
+      },
+      "fresh_dec": {
+        "trades": 111,
+        "win_rate": 0.35135135135135137,
+        "mean_net_r": -0.05734081969067857,
+        "profit_factor": 0.9057654067957063,
+        "total_net_r": -6.364830985665321,
+        "lb95": -0.2830780907909075,
+        "days_with_trades": 24
+      }
+    }
+  },
+  "gate_results_fresh_dec": {
+    "criterion": "net expectancy > 0 with 95% day-block LB > 0 AND PF >= 1.10 AND trades >= 300 AND ECE15 < 0.02 on the fresh_dec vintage",
+    "net_expectancy_gt_0": false,
+    "boot_lb95_gt_0": false,
+    "profit_factor_ge_1_10": false,
+    "trades_ge_300": false,
+    "ece_lt_0_02": false,
+    "all_pass": false
+  },
+  "verdict_fresh_dec": "INCONCLUSIVE",
+  "gate_results_holdout_14bps": {
+    "criterion": "net expectancy > 0 with 95% day-block LB > 0 AND PF >= 1.10 AND trades >= 300 AND ECE15 < 0.02 on the fresh_dec vintage",
+    "net_expectancy_gt_0": true,
+    "boot_lb95_gt_0": false,
+    "profit_factor_ge_1_10": false,
+    "trades_ge_300": false,
+    "ece_lt_0_02": false,
+    "all_pass": false
+  },
+  "verdict_holdout_14bps": "REJECT"
+}
