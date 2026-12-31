@@ -48,30 +48,75 @@ The platform runs on two rhythms: **once a day** it decides what to hold, and **
 position.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "lineColor": "#718096", "textColor": "#718096", "titleColor": "#718096", "edgeLabelBackground": "#334155"}}}%%
+flowchart LR
+    close("🌙 <b>00:00 UTC</b><br/>the daily candle<br/>closes")
+    write("🧭 <b>00:12 UTC</b><br/>the worker writes<br/>the new book")
+    move("🔁 <b>next bot ticks</b><br/>old coins closed,<br/>new coins opened")
+    hold("👀 <b>every candle</b><br/>each bot checks<br/>its position")
+
+    close ==> write ==> move ==> hold
+    hold -. "next day" .-> close
+
+    classDef data fill:#0f766e,stroke:#2dd4bf,stroke-width:1.5px,color:#ffffff
+    classDef brain fill:#6d28d9,stroke:#a78bfa,stroke-width:1.5px,color:#ffffff
+    classDef book fill:#b45309,stroke:#fbbf24,stroke-width:1.5px,color:#ffffff
+    classDef core fill:#1d4ed8,stroke:#60a5fa,stroke-width:1.5px,color:#ffffff
+    classDef gate fill:#be123c,stroke:#fb7185,stroke-width:2.5px,color:#ffffff
+    classDef venue fill:#15803d,stroke:#4ade80,stroke-width:1.5px,color:#ffffff
+    classDef store fill:#334155,stroke:#94a3b8,stroke-width:1.5px,color:#ffffff
+
+    class close store
+    class write brain
+    class move core
+    class hold venue
+    linkStyle default stroke:#718096,stroke-width:2px,color:#ffffff
+```
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "lineColor": "#718096", "textColor": "#718096", "titleColor": "#718096", "edgeLabelBackground": "#334155"}}}%%
 flowchart TB
     subgraph sources["Public data"]
         direction LR
-        market["Binance Futures<br/>price, volume, funding"]
-        fund["DefiLlama<br/>fees, stablecoins"]
-        chain["Coin Metrics<br/>on-chain activity"]
+        market("📈 <b>Binance Futures</b><br/>price, volume, funding")
+        fund("🏦 <b>DefiLlama</b><br/>fees, stablecoins")
+        chain("⛓️ <b>Coin Metrics</b><br/>on-chain activity")
     end
 
-    worker["Portfolio worker<br/>once a day, after 00:00 UTC"]
-    book[("Daily book<br/>coin, side, weight")]
-    bots["Bot fleet<br/>one coin per bot"]
-    risk{"Risk engine"}
-    venue["Exchange testnet<br/>or paper broker"]
-    db[("PostgreSQL<br/>positions, orders, audit")]
-    ui["Dashboard"]
+    worker("🧭 <b>Portfolio worker</b><br/>once a day, after 00:00 UTC")
+    book[("📒 <b>Daily book</b><br/>coin, side, weight")]
+    bots("🤖 <b>Bot fleet</b><br/>one coin per bot")
+    risk{"🛡️ <b>Risk<br/>engine</b>"}
+    venue("🏛️ <b>Exchange testnet</b><br/>or paper broker")
+    db[("🗄️ <b>PostgreSQL</b><br/>positions, orders, audit")]
+    ui("📊 <b>Dashboard</b><br/>live positions and charts")
 
-    market --> worker
+    market ==> worker
     fund -. "recorded only" .-> worker
     chain -. "recorded only" .-> worker
-    worker --> book --> bots --> risk
-    risk -- "allowed" --> venue
+    worker ==> book ==> bots ==> risk
+    risk == "allowed" ==> venue
     risk -- "every verdict" --> db
     venue -- "fills" --> db
     db --> ui
+
+    classDef data fill:#0f766e,stroke:#2dd4bf,stroke-width:1.5px,color:#ffffff
+    classDef brain fill:#6d28d9,stroke:#a78bfa,stroke-width:1.5px,color:#ffffff
+    classDef book fill:#b45309,stroke:#fbbf24,stroke-width:1.5px,color:#ffffff
+    classDef core fill:#1d4ed8,stroke:#60a5fa,stroke-width:1.5px,color:#ffffff
+    classDef gate fill:#be123c,stroke:#fb7185,stroke-width:2.5px,color:#ffffff
+    classDef venue fill:#15803d,stroke:#4ade80,stroke-width:1.5px,color:#ffffff
+    classDef store fill:#334155,stroke:#94a3b8,stroke-width:1.5px,color:#ffffff
+
+    class market,fund,chain data
+    class worker brain
+    class book book
+    class bots,ui core
+    class risk gate
+    class venue venue
+    class db store
+    style sources fill:transparent,stroke:#2dd4bf,stroke-width:1.5px,stroke-dasharray:6 4
+    linkStyle default stroke:#718096,stroke-width:2px,color:#ffffff
 ```
 
 **1. Decide the book (daily).** The [portfolio worker](src/signal-ml/src/crypto_signal/portfolio/worker.py) reads daily
@@ -94,14 +139,15 @@ target rest at the exchange, so they still work if this platform is down.
 <summary><b>One bot tick, step by step</b></summary>
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "lineColor": "#718096", "textColor": "#718096", "titleColor": "#718096", "edgeLabelBackground": "#334155", "actorBkg": "#1d4ed8", "actorBorder": "#60a5fa", "actorTextColor": "#ffffff", "actorLineColor": "#718096", "signalColor": "#718096", "signalTextColor": "#718096", "labelBoxBkgColor": "#b45309", "labelBoxBorderColor": "#fbbf24", "labelTextColor": "#ffffff", "loopTextColor": "#718096", "sequenceNumberColor": "#ffffff"}}}%%
 sequenceDiagram
     autonumber
-    participant S as Scheduler
-    participant B as Bot
-    participant P as Daily book
-    participant R as Risk engine
-    participant X as Exchange testnet
-    participant D as PostgreSQL
+    participant S as ⏱️ Scheduler
+    participant B as 🤖 Bot
+    participant P as 📒 Daily book
+    participant R as 🛡️ Risk engine
+    participant X as 🏛️ Exchange
+    participant D as 🗄️ PostgreSQL
 
     S->>B: a candle closed
     B->>X: read candles and position state
@@ -110,13 +156,17 @@ sequenceDiagram
         B->>D: record the tick as Hold
     else open or close
         B->>R: order intent
-        R->>D: store the verdict and the checks behind it
+        R->>D: store the verdict and its checks
         alt allowed
-            B->>X: place the order
-            X-->>B: fill
-            B->>D: store the order, fill and position
+            rect rgba(34, 197, 94, 0.14)
+                B->>X: place the order
+                X-->>B: fill
+                B->>D: store order, fill and position
+            end
         else refused
-            B->>D: record the refusal
+            rect rgba(244, 63, 94, 0.14)
+                B->>D: record the refusal
+            end
         end
     end
 ```
@@ -139,29 +189,47 @@ Everything runs in Docker Compose. Only the .NET API can authorize or place an o
 sees an exchange key, and the browser talks to the API alone.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "lineColor": "#718096", "textColor": "#718096", "titleColor": "#718096", "edgeLabelBackground": "#334155"}}}%%
 flowchart TB
-    browser["Browser"]
+    browser("🌐 <b>Browser</b>")
 
     subgraph compose["Docker Compose"]
-        dashboard["dashboard<br/>React 19 + Vite"]
-        api["api<br/>.NET 10: bots, risk, brokers, auth"]
-        ml["signal-ml<br/>Python gRPC inference"]
-        portfolio["portfolio<br/>Python daily worker"]
-        db[("db<br/>PostgreSQL 18")]
-        files[["book files<br/>shared volume"]]
+        dashboard("📊 <b>dashboard</b><br/>React 19 + Vite")
+        api("⚙️ <b>api</b><br/>.NET 10: bots, risk, brokers, auth")
+        ml("🧠 <b>signal-ml</b><br/>Python gRPC inference")
+        portfolio("🧭 <b>portfolio</b><br/>Python daily worker")
+        db[("🗄️ <b>db</b><br/>PostgreSQL 18")]
+        files[("📒 <b>book files</b><br/>shared volume")]
     end
 
-    exchange["Exchange testnets"]
-    data["Public market and on-chain APIs"]
+    exchange("🏛️ <b>Exchange testnets</b>")
+    data("📈 <b>Public data APIs</b><br/>market and on-chain")
 
-    browser --> dashboard
-    dashboard -- "REST + SignalR" --> api
+    browser ==> dashboard
+    dashboard == "REST + SignalR" ==> api
     api -- "gRPC / Protobuf" --> ml
     api --> db
-    api <-- "orders, prices" --> exchange
-    portfolio --> data
+    api <== "orders, prices" ==> exchange
+    data --> portfolio
     portfolio -- "writes" --> files
     files -- "read-only" --> api
+
+    classDef data fill:#0f766e,stroke:#2dd4bf,stroke-width:1.5px,color:#ffffff
+    classDef brain fill:#6d28d9,stroke:#a78bfa,stroke-width:1.5px,color:#ffffff
+    classDef book fill:#b45309,stroke:#fbbf24,stroke-width:1.5px,color:#ffffff
+    classDef core fill:#1d4ed8,stroke:#60a5fa,stroke-width:1.5px,color:#ffffff
+    classDef gate fill:#be123c,stroke:#fb7185,stroke-width:2.5px,color:#ffffff
+    classDef venue fill:#15803d,stroke:#4ade80,stroke-width:1.5px,color:#ffffff
+    classDef store fill:#334155,stroke:#94a3b8,stroke-width:1.5px,color:#ffffff
+
+    class browser,db store
+    class dashboard,api core
+    class ml,portfolio brain
+    class files book
+    class exchange venue
+    class data data
+    style compose fill:transparent,stroke:#60a5fa,stroke-width:1.5px,stroke-dasharray:6 4
+    linkStyle default stroke:#718096,stroke-width:2px,color:#ffffff
 ```
 
 | Service | Role | Dev address (loopback only) |
